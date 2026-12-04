@@ -9,9 +9,9 @@ are stored in the code (see .env.example):
     MINIO_SECRET_KEY  MinIO secret key (password)
     MINIO_SECURE      "true" to connect over HTTPS (default: "false")
 
-Without these variables the dashboard still starts. Only the features that
-need MinIO (manual annotation and person re-identification labeling) are
-unavailable.
+Without these variables the dashboard still starts; only manual annotation,
+which needs MinIO, is unavailable. The /reid routes in reid_blueprint.py use
+MinIO too, but their templates are not part of this copy.
 """
 
 import logging

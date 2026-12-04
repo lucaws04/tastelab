@@ -142,8 +142,8 @@
                         </a>
                     </div>
             </div>
-            {% if selected_experiment.summary %}
-            <p class="overview-description">{{ selected_experiment.summary }}</p>
+            {% if selected_experiment.effective_description %}
+            <p class="overview-description">{{ selected_experiment.effective_description }}</p>
             {% endif %}
         </div>
 
@@ -181,7 +181,7 @@
                         <i class="fa-solid fa-comment-dots"></i>
                         <h2>Speech to Text</h2>
                     </div>
-                    <a href="{{ url_for('views.speech_to_text', id=selected_experiment.id) }}" class="btn-view-full">
+                    <a href="{{ url_for('views.speech_to_text', exp_id=selected_experiment.id) }}" class="btn-view-full">
                         View Details <i class="fas fa-arrow-right"></i>
                     </a>
                 </div>

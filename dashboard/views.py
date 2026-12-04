@@ -296,14 +296,16 @@ def view_experiment(experiment_id):
     
     timeline_preview = []
     questions_preview = []
+    actions_preview = []
     keywords_preview = []
-    
+
     has_transcription = nlp_analysis is not None
     has_tracking = tracking_analysis is not None and tracking_analysis.detections is not None
     
     if nlp_analysis:
         timeline_preview = nlp_analysis.timeline_segments.order_by(TimelineSegment.start_time).limit(10).all()
         questions_preview = nlp_analysis.questions.limit(5).all()
+        actions_preview = nlp_analysis.actions.limit(5).all()
         keywords_preview = nlp_analysis.keywords.order_by(Keyword.rank).limit(10).all()
 
     return render_template("single-experiment.html", 
@@ -315,6 +317,7 @@ def view_experiment(experiment_id):
                            transcript_summary=transcript_summary,
                            timeline_preview=timeline_preview,
                            questions_preview=questions_preview,
+                           actions_preview=actions_preview,
                            keywords_preview=keywords_preview,
                            has_transcription=has_transcription,
                            has_tracking=has_tracking)
@@ -552,11 +555,11 @@ def get_experiment_analysis(exp_id):
 @login_required
 def get_experiment_timeline(exp_id):
     experiment = Experiment.query.get_or_404(exp_id)
-    analysis = experiment.analysis
+    analysis = experiment.nlp_analysis
 
     if not analysis:
         return jsonify({"error": "No analysis found"}), 404
-    
+
     segments = analysis.timeline_segments.order_by(TimelineSegment.start_time).all()
     timeline_data = [{
         'time': seg.start_time,
@@ -572,11 +575,11 @@ def get_experiment_timeline(exp_id):
 @login_required
 def get_experiment_keywords(exp_id):
     experiment = Experiment.query.get_or_404(exp_id)
-    analysis = experiment.analysis
-    
+    analysis = experiment.nlp_analysis
+
     if not analysis:
         return jsonify({"error": "No analysis found"}), 404
-    
+
     keywords = analysis.keywords.order_by(Keyword.rank.asc()).limit(20).all()
     
     return jsonify({

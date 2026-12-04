@@ -71,7 +71,8 @@
                 </h2>
                 <div id="syncOne" class="accordion-collapse collapse" data-bs-parent="#accordionSync">
                     <div class="accordion-body">
-                        <p>All video and sensor data is securely stored on an external platform (MinIO). The dashboard does not hold this data automatically.</p>
+                        <div class="note-box mb-3"><i class="fas fa-info-circle"></i> <strong>Portfolio copy:</strong> the sync module is not included, so the Sync Data button shows an error. Run <code>python seed_demo_data.py</code> to load demo experiments instead.</div>
+                        <p>All video and sensor data is stored on a MinIO server. The dashboard does not hold this data automatically.</p>
                         <p>To view your latest experiments, you must <strong>retrieve</strong> the data:</p>
                         <ol>
                             <li>Locate the <strong>Sync Data</strong> button (usually found in the experiment overview <i class="fas fa-sync"></i>).</li>
@@ -79,7 +80,7 @@
                             <li>The system will fetch new data from MinIO and populate the local database.</li>
                         </ol>
                         <div class="note-box">
-                            <i class="fas fa-info-circle"></i> <strong>Note:</strong> The system also performs an automatic sync every 24 hours. If you just finished an experiment, use the manual button to see it immediately.
+                            <i class="fas fa-info-circle"></i> <strong>Note:</strong> With the sync module installed, the system also syncs automatically every 24 hours (set <code>SCHEDULER_ENABLED=true</code>). If you just finished an experiment, use the button to see it immediately.
                         </div>
                     </div>
                 </div>
@@ -93,7 +94,7 @@
             <h2>Manual Annotation User Guide</h2>
         </div>
         <div class="intro-text mb-4">
-            <p>If your experiment involves Computer Vision (Detection & Tracking), you <strong>must</strong> manually label participants before the system can generate heatmaps or movement data.</p>
+            <p>If your experiment involves Computer Vision (Detection & Tracking), you <strong>must</strong> manually label participants before the system can generate heatmaps or movement data. Labeling needs a MinIO server with labeling jobs created by the pipeline.</p>
         </div>
 
         <div class="accordion" id="accordionAnnotation">
@@ -136,7 +137,7 @@
                                 <div class="step-number">4</div>
                                 <div class="step-content">
                                     <strong>Training the Model</strong>
-                                    <p>Once you finish labeling, the data is sent to our processing pipeline (Dagster). The AI model will train on your inputs to learn who is who.</p>
+                                    <p>When you finish labeling, the labeled crops are copied to MinIO. The Dagster pipeline picks up finished jobs and trains the re-identification model on your labels.</p>
                                 </div>
                             </div>
                         </div>
@@ -154,7 +155,7 @@
                     <div class="accordion-body">
                         <p>After you finish manual labeling, the system needs time to process the video and generate the tracking paths.</p>
                         <div class="alert-box warning">
-                            <i class="fas fa-clock"></i> <strong>Processing Time:</strong> This process typically takes up to 1/2 hours.
+                            <i class="fas fa-clock"></i> <strong>Processing Time:</strong> This usually takes one to two hours.
                         </div>
                         <p>Once the processing is complete, the data will be available in MinIO. You will need to click the <strong>Sync Data</strong> button again to pull the final tracking results into your dashboard.</p>
                     </div>
@@ -177,10 +178,10 @@
                 </h2>
                 <div id="analOne" class="accordion-collapse collapse" data-bs-parent="#accordionAnalysis">
                     <div class="accordion-body">
-                        <p>The heatmap visualizes the density of movement in the room based on the manual labeling you performed.</p>
+                        <p>The heatmap colours the four camera zones by how much time participants spent there, compared with each other. It is based on the tracking results.</p>
                         <ul>
-                            <li><span style="color:#e53e3e; font-weight:bold;">Red Areas:</span> High traffic. Participants spent a lot of time here.</li>
-                            <li><span style="color:#38a169; font-weight:bold;">Green/Blue Areas:</span> Low traffic. Participants passed through quickly.</li>
+                            <li><span style="color:#e53e3e; font-weight:bold;">Red:</span> the zone where participants spent the most time.</li>
+                            <li><span style="color:#38a169; font-weight:bold;">Green:</span> the zone where they spent the least time. Yellow and orange are in between.</li>
                         </ul>
                         <p>Use the <strong>Timeline Slider</strong> at the bottom of the tracking page to replay the movement and see where people were at specific timestamps.</p>
                     </div>
@@ -194,12 +195,7 @@
                 </h2>
                 <div id="analTwo" class="accordion-collapse collapse" data-bs-parent="#accordionAnalysis">
                     <div class="accordion-body">
-                        <p>If audio was recorded, the dashboard uses NLP (Natural Language Processing) to determine the emotional tone of the conversation.</p>
-                        <ul>
-                            <li><i class="fas fa-circle text-success"></i> <strong>Positive:</strong> Happy, Excited, Grateful.</li>
-                            <li><i class="fas fa-circle text-danger"></i> <strong>Negative:</strong> Angry, Disgusted, Worried.</li>
-                            <li><i class="fas fa-circle text-secondary"></i> <strong>Neutral:</strong> Standard conversation.</li>
-                        </ul>
+                        <p>If audio was recorded, the pipeline uses NLP (Natural Language Processing) to label each transcript segment with an emotion, such as happy, curious, neutral, confused or disgusted. The experiment page shows how these emotions are distributed.</p>
                     </div>
                 </div>
             </div>
@@ -238,7 +234,7 @@
 
     <div id="troubleshooting" class="support-footer">
         <h3>Still having trouble?</h3>
-        <p>If data is not appearing after 24 hours, ensure you have clicked the "Sync" button. (<i class="fas fa-sync"></i>) </p>
+        <p>This portfolio copy has no connection to MinIO. To see example data, load the demo data as described in the README.</p>
     </div>
 </div>
 
