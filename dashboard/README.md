@@ -17,6 +17,10 @@ Researchers used to merge recordings and sensor data by hand and annotate everyt
 - Manual annotation: researchers label person crops (human in the loop), so the pipeline can train the re-identification model. This needs a MinIO server and labeling jobs from the pipeline.
 - Accounts: sign-up, login and a profile page.
 
+<img src="../docs/visuals/screenshots/experiment-detail.png" alt="Experiment page with heatmap, emotion chart, transcript snippets, questions and action items (synthetic demo data)" width="700">
+
+The screenshot uses the synthetic demo data from `seed_demo_data.py`.
+
 ## Original hosting
 
 During the project the dashboard ran on a private BUas server. Because it handles sensitive research data, it was only reachable from the BUas campus network or through the BUas VPN. This portfolio copy runs locally (see [Getting started](#getting-started)).

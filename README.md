@@ -29,6 +29,19 @@ I worked as a data engineer on the start of the pipeline: getting raw recordings
 
 Dagster runs these steps as jobs. A daily schedule starts the full pipeline, and a sensor starts the re-identification training when a labeling job is finished. Everything ran in Docker on a BUas server, with MinIO for storage and PostgreSQL behind the dashboard.
 
+### The dashboard
+
+Screenshots of the dashboard (built by Ayumi K.) with the synthetic demo data from [`seed_demo_data.py`](dashboard/seed_demo_data.py). No real participants are shown.
+
+<img src="docs/visuals/screenshots/experiment-detail.png" alt="Experiment page: movement heatmap with participant positions, zone occupancy, emotion chart, transcript snippets, questions and action items" width="800">
+
+<table>
+  <tr>
+    <td><img src="docs/visuals/screenshots/dashboard-home.png" alt="Home page with statistics, quick actions and the selected experiment" width="400"></td>
+    <td><img src="docs/visuals/screenshots/detection-tracking.png" alt="Detection and tracking page with heatmap, zone occupancy and participants" width="400"></td>
+  </tr>
+</table>
+
 ## Team & credits
 
 Team: Ayumi K., Jeremy van Gorp, Joey van Angelen, Lucas Duckworth, Scott Laans and Yash Yadav.

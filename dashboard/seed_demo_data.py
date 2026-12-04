@@ -13,7 +13,9 @@ Running it again replaces the demo experiments; other data is left alone.
 """
 
 import random
+import re
 import sys
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -51,7 +53,7 @@ SESSIONS = [
         "days_ago": 3,
         "product": "coffee",
         "samples": ["the light roast", "the dark roast", "the decaf"],
-        "dominant": "happy",
+        "mood": "happy",
     },
     {
         "title": "Chocolate pairing",
@@ -61,7 +63,7 @@ SESSIONS = [
         "days_ago": 12,
         "product": "chocolate",
         "samples": ["the milk chocolate", "the 70% bar", "the sea salt bar"],
-        "dominant": "curious",
+        "mood": "curious",
     },
     {
         "title": "Sparkling water blind test",
@@ -71,7 +73,7 @@ SESSIONS = [
         "days_ago": 30,
         "product": "sparkling water",
         "samples": ["sample A", "sample B", "sample C"],
-        "dominant": "neutral",
+        "mood": "confused",
     },
     {
         "title": "Bread texture study",
@@ -81,7 +83,7 @@ SESSIONS = [
         "days_ago": 45,
         "product": "bread",
         "samples": ["the sourdough", "the whole wheat", "the gluten-free loaf"],
-        "dominant": "confident",
+        "mood": "confident",
     },
     {
         "title": "Sports drink comparison",
@@ -91,62 +93,95 @@ SESSIONS = [
         "days_ago": 70,
         "product": "sports drink",
         "samples": ["the citrus drink", "the berry drink", "the sugar-free drink"],
-        "dominant": "surprised",
+        "mood": "surprised",
         "status": "Archived",
     },
 ]
 
-EMOTIONS = ["happy", "neutral", "curious", "surprised", "confused", "disgusted", "confident"]
-
+# (sentence, main emotion, second emotion or None, sentiment score from -1 to 1)
 LINES = [
-    "Okay, let's start with {sample}.",
-    "The smell of {sample} is quite strong.",
-    "I think {sample} tastes a bit bitter.",
-    "This one is sweeter than I expected.",
-    "Can I have some water before the next one?",
-    "Is {sample} the same as the first one?",
-    "I really like the texture of this {product}.",
-    "Hmm, I'm not sure what to think of {sample}.",
-    "That aftertaste stays for a long time.",
-    "I would buy {sample}, honestly.",
-    "Which one was the cheapest?",
-    "This reminds me of the {product} my parents used to buy.",
-    "The second sample was better than this one.",
-    "I don't like {sample} at all.",
-    "Let's write down the scores before we forget.",
-    "Could you repeat the question about {sample}?",
-    "It feels lighter than the others.",
-    "I'd give {sample} a seven out of ten.",
+    ("Okay, let's start with {sample}.", "neutral", None, 0.0),
+    ("The smell of {sample} is really strong.", "surprised", "curious", 0.1),
+    ("I think {sample} tastes a bit bitter.", "disgusted", None, -0.4),
+    ("Oh, this one is much sweeter than I expected.", "surprised", "happy", 0.4),
+    ("Can I have some water before the next one?", "neutral", None, 0.0),
+    ("Is {sample} the same as the first one?", "curious", "confused", 0.0),
+    ("I really like the texture of this {product}.", "happy", None, 0.8),
+    ("Hmm, I'm not sure what to think of {sample}.", "confused", None, -0.1),
+    ("That aftertaste stays for a long time.", "disgusted", "surprised", -0.3),
+    ("I would buy {sample}, honestly.", "happy", "confident", 0.7),
+    ("Which one was the cheapest?", "curious", None, 0.0),
+    ("This reminds me of the {product} my parents used to buy.", "happy", None, 0.6),
+    ("The second sample was better than this one.", "confident", None, 0.3),
+    ("I don't like {sample} at all.", "disgusted", None, -0.8),
+    ("Let's write down the scores before we forget.", "neutral", None, 0.1),
+    ("Could you repeat the question about {sample}?", "confused", None, -0.1),
+    ("It feels lighter than the others.", "neutral", "curious", 0.1),
+    ("I'd give {sample} a seven out of ten.", "confident", None, 0.5),
+    ("Wait, how was {sample} made?", "curious", "surprised", 0.1),
+    ("That's a lot better than I thought it would be.", "surprised", "happy", 0.6),
+    ("Honestly, {sample} is my favourite so far.", "happy", "confident", 0.8),
+    ("I can't really taste a difference between these two.", "confused", None, -0.2),
+    ("Do we score the smell and the taste separately?", "curious", "confused", 0.0),
+    ("That one leaves a dry feeling in my mouth.", "disgusted", None, -0.5),
+    ("I'm pretty sure {sample} has the most flavour.", "confident", None, 0.4),
+    ("Nice, that one is really smooth.", "happy", None, 0.7),
 ]
 
-KEYWORD_POOL = ["taste", "sample", "sweet", "bitter", "texture", "smell", "aftertaste",
-                "score", "price", "favourite", "strong", "light", "water", "buy", "second"]
+STOPWORDS = set(
+    "a about all and are as at be before but can could do don't first for from had "
+    "has have how i i'd i'm is it it's just let's me more most much my next not of oh "
+    "okay on one or really so than that that's the these they think this those to too "
+    "two used was we were what which with would you".split()
+)
+
+
+def pick_lines(rng, mood, count):
+    """Pick sentences without repeating one until all have been used."""
+    picked, pool = [], []
+    mood_lines = [line for line in LINES if line[1] == mood]
+    while len(picked) < count:
+        if not pool:
+            pool = LINES[:]
+            rng.shuffle(pool)
+        line = rng.choice(mood_lines) if rng.random() < 0.3 else pool.pop()
+        if picked and line == picked[-1]:
+            continue
+        picked.append(line)
+    return picked
 
 
 def build_transcript(rng, session, duration_seconds):
-    """Create timeline segments that cover the whole session."""
-    segments = []
+    """Create transcript segments that cover the whole session."""
+    times = []
     time = 5.0
-    index = 0
     while time < duration_seconds - 20:
         length = rng.uniform(6, 22)
-        text = rng.choice(LINES).format(sample=rng.choice(session["samples"]),
-                                        product=session["product"])
-        emotion = session["dominant"] if rng.random() < 0.35 else rng.choice(EMOTIONS)
-        score = round(rng.uniform(-0.6, 0.9), 2)
+        times.append((round(time, 2), round(min(time + length, duration_seconds), 2)))
+        time += length + rng.uniform(1, 25)
+
+    segments, seen = [], set()
+    for index, ((start, end), line) in enumerate(
+        zip(times, pick_lines(rng, session["mood"], len(times) * 2))
+    ):
+        template, emotion, second, score = line
+        text = template.format(sample=rng.choice(session["samples"]), product=session["product"])
+        if text in seen:  # try another sample so the same sentence doesn't come back
+            text = template.format(sample=rng.choice(session["samples"]), product=session["product"])
+        seen.add(text)
         label = "positive" if score > 0.2 else "negative" if score < -0.2 else "neutral"
         segments.append({
             "index": index,
-            "start": round(time, 2),
-            "end": round(min(time + length, duration_seconds), 2),
+            "start": start,
+            "end": end,
+            "template": template,
             "text": text,
             "emotion": emotion,
+            "second": second,
             "label": label,
             "score": score,
             "confidence": round(rng.uniform(0.55, 0.95), 2),
         })
-        time += length + rng.uniform(1, 25)
-        index += 1
     return segments
 
 
@@ -170,13 +205,10 @@ def build_tracking(rng, session, start_time, duration_seconds):
     return {"people": people}
 
 
-def emotion_percentages(segments):
-    counts = {}
-    for seg in segments:
-        counts[seg["emotion"]] = counts.get(seg["emotion"], 0) + 1
-    total = sum(counts.values())
-    percentages = {emotion: round(100 * n / total, 1) for emotion, n in counts.items()}
-    return counts, percentages
+def word_stats(segments):
+    words = [w for seg in segments for w in re.findall(r"[a-z0-9%'-]+", seg["text"].lower())]
+    keywords = Counter(w for w in words if w not in STOPWORDS and len(w) > 2)
+    return words, keywords
 
 
 def create_session(rng, session):
@@ -197,8 +229,11 @@ def create_session(rng, session):
     )
 
     segments = build_transcript(rng, session, duration_seconds)
-    counts, percentages = emotion_percentages(segments)
-    words = sum(len(seg["text"].split()) for seg in segments)
+    counts = Counter(seg["emotion"] for seg in segments)
+    percentages = {e: round(100 * n / len(segments), 1) for e, n in counts.items()}
+    dominant = counts.most_common(1)[0][0]
+    words, keywords = word_stats(segments)
+    diversity = round(len(set(words)) / len(words), 2)
 
     analysis = NlpAnalysis(
         source_filename="synthetic demo data",
@@ -206,25 +241,25 @@ def create_session(rng, session):
         analyzed_at=start_time + timedelta(hours=2),
         model_used="synthetic demo data",
         total_segments=len(segments),
-        reading_time_minutes=round(words / 200, 1),
-        word_count=words,
-        unique_words_count=int(words * 0.45),
-        lexical_diversity=0.45,
-        dominant_emotion=max(counts, key=counts.get),
+        reading_time_minutes=round(len(words) / 200, 1),
+        word_count=len(words),
+        unique_words_count=len(set(words)),
+        lexical_diversity=diversity,
+        dominant_emotion=dominant,
     )
     analysis.emotion_data = EmotionData(
         emotion_percentages=percentages,
-        emotion_counts=counts,
-        primary_emotion_counts=counts,
+        emotion_counts=dict(counts),
+        primary_emotion_counts=dict(counts),
         emotion_transitions={},
         stability_score=round(rng.uniform(0.4, 0.8), 2),
     )
     analysis.transcript_summary = TranscriptSummary(
         summary=(
             f"Synthetic demo data. {session['participants']} participants compared "
-            f"{', '.join(session['samples'])} and discussed taste, smell and texture. "
-            f"Most comments were {session['dominant']}, and the group asked a few "
-            "questions about the samples and the scoring."
+            f"{', '.join(session['samples'][:-1])} and {session['samples'][-1]}, and talked "
+            f"about taste, smell and texture. The most common emotion was {dominant}, and the "
+            "group asked a few questions about the samples and the scoring."
         ),
         length_profile="short",
         num_segments=len(segments),
@@ -242,40 +277,57 @@ def create_session(rng, session):
             confidence_score=seg["confidence"],
             emotion_vector={seg["emotion"]: seg["confidence"]},
         ))
-    for rank, word in enumerate(rng.sample(KEYWORD_POOL, 12), start=1):
+    top = keywords.most_common(12)
+    for rank, (word, count) in enumerate(top, start=1):
         analysis.keywords.append(Keyword(
             text=word,
             rank=rank,
-            value=max(2, 20 - rank + rng.randint(0, 4)),
-            tf_idf_score=round(rng.uniform(0.1, 0.6), 3),
-            relevance_score=round(1 - rank / 15, 2),
+            value=count,
+            tf_idf_score=round(count / len(words), 3),
+            relevance_score=round(count / top[0][1], 2),
         ))
-    questions = [seg for seg in segments if seg["text"].endswith("?")]
-    for seg in questions:
-        analysis.questions.append(DetectedQuestion(
-            question_text=seg["text"],
-            pattern_matched="ends with question mark",
-            position_index=seg["index"],
-            confidence=seg["confidence"],
-        ))
+    asked = set()
+    for seg in segments:
+        if seg["text"].endswith("?") and seg["text"] not in asked:
+            asked.add(seg["text"])
+            analysis.questions.append(DetectedQuestion(
+                question_text=seg["text"],
+                pattern_matched="ends with question mark",
+                position_index=seg["index"],
+                confidence=seg["confidence"],
+            ))
     analysis.actions.append(DetectedAction(
         action_text="Let's write down the scores before we forget.",
         pattern_matched="let's",
         position_index=len(segments) // 2,
         confidence=0.8,
     ))
+
+    # Highlights: the two strongest positive and the two strongest negative
+    # opinions (different sentences), in the order they were said
+    strongest = []
+    for sign in (1, -1):
+        used = set()
+        for seg in sorted(segments, key=lambda s: s["score"] * sign, reverse=True):
+            if seg["score"] * sign > 0 and seg["template"] not in used:
+                strongest.append(seg)
+                used.add(seg["template"])
+            if len(used) == 2:
+                break
+    mixed = [seg for seg in segments if seg["second"]][:4]
+
     analysis.text_insights = TextInsight(
         top_bigrams=[["the", "sample"], ["the", "taste"]],
         top_trigrams=[["the", "first", "one"]],
-        important_sentences=[seg["text"] for seg in segments[:4]],
-        avg_sentence_length=round(words / max(len(segments), 1), 1),
-        avg_word_length=4.3,
+        important_sentences=[seg["text"] for seg in sorted(strongest, key=lambda s: s["start"])],
+        avg_sentence_length=round(len(words) / len(segments), 1),
+        avg_word_length=round(sum(len(w) for w in words) / len(words), 1),
         action_items=["Write down the scores before the next sample.",
                       "Ask about the price of the favourite sample."],
         multi_emotion_segments=[
-            {"start_time": seg["start"], "emotions": [seg["emotion"], "neutral"],
+            {"start_time": seg["start"], "emotions": [seg["emotion"], seg["second"]],
              "text_snippet": seg["text"]}
-            for seg in segments[1:4]
+            for seg in mixed
         ],
     )
 
