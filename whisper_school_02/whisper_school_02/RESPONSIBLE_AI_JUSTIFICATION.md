@@ -15,7 +15,7 @@ This document provides evidence-based justification demonstrating the applicatio
 **Implementation**:
 - **L2 Normalization**: Equalizes embedding magnitudes to prevent bias toward loud speakers
   - Formula: `emb_normalized = emb / ||emb||_2`
-- **Multiple Seeds**: K-means clustering uses 5 random seeds [42, 123, 456, 789, 999] to reduce initialization bias
+- **Multiple Initializations**: K-means clustering runs 200 initializations (n_init=200) and tries seeds [42, 123, 456, 789, 999] in order until one gives exactly K clusters, to reduce initialization bias
 - **Gap Identification**: Acknowledged limitation - no validation on diverse speaker populations (accents, genders, languages)
 
 **Evidence of Responsibility**:
@@ -27,7 +27,7 @@ This document provides evidence-based justification demonstrating the applicatio
 **Source**: `ETHICAL_LEGAL_ASSESSMENT.md`, Section "Alignment with Company Policies" (Lines 531-535)
 
 **Implementation**:
-- Processes only necessary audio chunks (word + 0.4s padding)
+- Processes only necessary audio chunks (word + 0.5s padding)
 - Temporary files auto-deleted after processing (`tempfile.TemporaryDirectory()`)
 - No persistent storage of embeddings or audio chunks
 - Anonymous speaker labels (SPEAKER_00, not names)
@@ -73,11 +73,11 @@ This document provides evidence-based justification demonstrating the applicatio
 **Source**: `ETHICAL_LEGAL_ASSESSMENT.md`, Section "Bias Mitigation" (Lines 419-439)
 
 **Evidence**:
-- Technical mitigation: L2 normalization, multiple seeds
+- Technical mitigation: L2 normalization, multiple initializations (n_init=200)
 - Bias risk identification: English-trained model → potential bias against non-English accents
 - Recommendation: "Calculate DER (Diarization Error Rate) stratified by speaker characteristics"
 
-**Quality Monitoring**: `DATA_QUALITY_REPORTING.md` (Lines 814-818) recommends tracking confidence distributions and error rates across different speaker counts.
+**Quality Monitoring**: `DATA_QUALITY_REPORTING.md` (Lines 816-820) recommends tracking confidence distributions and error rates across different speaker counts.
 
 ### Transparency
 
@@ -113,7 +113,7 @@ This document provides evidence-based justification demonstrating the applicatio
 - Clustering rationale documented: "Words from same speaker have similar embeddings"
 - Recommendation: "Add visualization: PCA/t-SNE projection of embeddings, color by speaker"
 
-**Quality Metrics**: `DATA_QUALITY_REPORTING.md` (Lines 806-811) documents interpretable metrics: speaker confidence (E[conf | K] = 1/K), label stability (>90%).
+**Quality Metrics**: `DATA_QUALITY_REPORTING.md` (Lines 808-813) documents interpretable metrics: speaker confidence (E[conf | K] = 1/K), label stability (>90%).
 
 ---
 
@@ -129,7 +129,7 @@ This document provides evidence-based justification demonstrating the applicatio
 2. **Efficiency**: 50-80% time savings
    - Manual: 10 min/5-min audio → Automated: 2.4-9.7 min (CPU)
 
-**Source**: `TECHNICAL_ANALYSIS.md`, Section "Overall System Evaluation" (Lines 771-778)
+**Source**: `TECHNICAL_ANALYSIS.md`, Section "Overall System Evaluation" (Lines 769-776)
 
 **Strengths**:
 - Complete transcript generation (100% segments)
@@ -148,7 +148,7 @@ This document provides evidence-based justification demonstrating the applicatio
    - Impact: 512-dimensional embeddings may contain voice characteristics
    - Mitigation: No persistent storage, anonymous labels
 
-**Evidence of Critical Evaluation**: `TECHNICAL_ANALYSIS.md` (Lines 779-783) documents weaknesses:
+**Evidence of Critical Evaluation**: `TECHNICAL_ANALYSIS.md` (Lines 777-781) documents weaknesses:
 - Transcription hallucinations (1-3% expected)
 - Transcription accuracy limited (~85-95%)
 - Parameter optimization opportunities identified
@@ -161,11 +161,11 @@ This document provides evidence-based justification demonstrating the applicatio
 
 **Evidence**:
 1. **Data Minimization**: Only necessary audio chunks processed, temporary files deleted
-2. **Privacy by Design**: Anonymous labels, no persistent storage
+2. **Privacy by Design**: Anonymous labels, no persistent storage of embeddings or audio chunks
 3. **Transparency**: Confidence scores provided, clustering method documented
 4. **Accountability**: Gaps identified (no audit trail, no versioning) with recommendations
 
-**Quality Monitoring**: `DATA_QUALITY_REPORTING.md` (Lines 813-818) provides monitoring framework aligned with responsible data practices.
+**Quality Monitoring**: `DATA_QUALITY_REPORTING.md` (Lines 815-820) provides monitoring framework aligned with responsible data practices.
 
 ---
 
@@ -173,7 +173,7 @@ This document provides evidence-based justification demonstrating the applicatio
 
 The documentation demonstrates:
 
-1. **Responsible Implementation**: Bias mitigation (L2 normalization, multiple seeds), data minimization, privacy-by-design
+1. **Responsible Implementation**: Bias mitigation (L2 normalization, multiple initializations), data minimization, privacy-by-design
 2. **Explainable Solutions**: Confidence scores with formulas, interpretable clustering, documented limitations
 3. **Policy Alignment**: Data minimization, privacy, transparency, accountability addressed
 4. **Comprehensive Addressing**: Bias (identified risks + mitigation), Transparency (formulas + gaps), Security (encryption requirements), Interpretability (detailed explanations)

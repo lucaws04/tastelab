@@ -1,39 +1,39 @@
 # TasteLab: automated data pipeline for sensory research
 
-**18-week team capstone project · Breda University of Applied Sciences (BUas) · Sep 2025 – Jan 2026**
+TasteLab was an 18-week team capstone project at Breda University of Applied Sciences (BUas), from September 2025 to January 2026.
 
-During a TasteLab taste test, ceiling-mounted cameras record the participants while they taste and talk. Before this project, someone had to sort, check and line up those recordings by hand before any analysis could start. Our team of six built a system that does this automatically. A Dagster pipeline organises and validates the recordings, transcribes and analyses the conversation, and tracks participants across cameras. The results end up in a dashboard for researchers.
+During a TasteLab taste test, ceiling-mounted cameras film the participants while they taste and talk. Before this project, someone had to sort, check and line up those recordings by hand before any analysis could start. Our team of six built a system that does this automatically. A Dagster pipeline organises and validates the recordings, transcribes and analyses the conversation, and tracks participants across cameras. The results end up in a dashboard for researchers.
 
-> This is the portfolio copy of the project by **Lucas Duckworth**. It contains the code of the whole team, with credits per part (see [Team & credits](#team--credits)). My own work is listed first.
+> This is my (Lucas Duckworth's) portfolio copy of the project. It contains the code of the whole team, with credits per part in [Team & credits](#team--credits). My own work comes first.
 
 ## My contribution
 
-I worked as a **data engineer** on the start of the pipeline: getting raw recordings into the system in a clean, checked state. I also wrote the project's GDPR and ethics documentation.
+I worked as a data engineer on the start of the pipeline: getting raw recordings into the system in a clean, checked state. I also wrote the project's GDPR and ethics documentation.
 
 | Part | Code | What it does |
 |---|---|---|
-| **Video organizer CLI** | [`deployment/cli/`](deployment/cli/) | Command-line tool (click) that sorts a folder of raw camera recordings into sessions, with a dry-run mode, a status overview, an export for the dashboard and optional MinIO download/upload via rclone. Includes a test batch, so you can try it without recordings. This was the first version of the video organizer below. |
-| **Video organizer in the pipeline** | [`VideoProcessor`](pipeline/tastelab_dagster_v5_nemo.py#L181-L369) | Reads the file names of the camera recordings (`<experiment>-<camera>-video<N>-<YYYYMMDDHHMM>.mp4`) and groups the recordings of one session by their start time. It leaves out camera streams that are not used for analysis (configurable list) and moves the rest to `YYYY-MM-DD/<experiment>_<HHMM>/` as `<camera>_video<N>.mp4`. For every session it writes a `metadata.json` with the video durations (ffprobe). A `processed.json` keeps track of handled files, so a re-run never processes the same file twice. |
-| **Preprocessing stage** | [`download_raw_videos` … `upload_sorted_videos`](pipeline/tastelab_dagster_v5_nemo.py#L456-L604), [`preprocessing_job`](pipeline/tastelab_dagster_v5_nemo.py#L1831-L1836) | Dagster assets that download new recordings from MinIO with rclone, sort and validate them, and upload the sorted sessions to a separate bucket. Every other job (transcription, computer vision, full pipeline) starts with this stage. |
-| **Data validation** | [`pipeline/pre_validation_2.py`](pipeline/pre_validation_2.py) | Runs three quality checks per session: the number and size of the video files, codec and frame rate (ffprobe), and the session metadata. Together they give a score from 0 to 100. A session is marked as ready for processing when no check fails and the score is at least 60. The result is saved as a JSON report next to the videos. In the pipeline, a session that fails is flagged in the logs instead of stopping the run, so no recordings get lost. |
-| **GDPR & ethics** | [`Ethics_and_legal_compliance.pdf`](docs/reports/Ethics_and_legal_compliance.pdf) | Legal and ethical compliance document (18 pages). It covers the legal basis under the GDPR (AVG), data minimisation and storage limits, and privacy by design: camera positioning, re-identification without biometrics, anonymous speaker diarization and on-premise storage. It also contains a DPIA summary and a bias assessment of the detection and diarization models. |
+| Video organizer CLI | [`deployment/cli/`](deployment/cli/) | A command-line tool (click) that sorts a folder of raw camera recordings into sessions. It has a dry-run mode, a status overview and an export for the dashboard. By default it also downloads new recordings from MinIO and uploads the sorted sessions with rclone. A batch of empty test files lets you try it without real recordings. This was the first version of the organizer in the next row. |
+| Video organizer in the pipeline | [`VideoProcessor`](pipeline/tastelab_dagster_v5_nemo.py#L181-L369) | Reads the file names of the camera recordings (`<experiment>-<camera>-video<N>-<YYYYMMDDHHMM>.mp4`) and puts recordings with the same start time in one session. It skips the camera streams on a fixed exclusion list and moves the rest to `YYYY-MM-DD/<experiment>_<HHMM>/` as `<camera>_video<N>.mp4`. Every session gets a `metadata.json` with the video durations (ffprobe). A `processed.json` records which files are done, so a re-run never processes a file twice. |
+| Preprocessing stage | [`download_raw_videos` … `upload_sorted_videos`](pipeline/tastelab_dagster_v5_nemo.py#L456-L604), [`preprocessing_job`](pipeline/tastelab_dagster_v5_nemo.py#L1831-L1836) | Dagster assets that download new recordings from MinIO with rclone, sort and validate them, and upload the sorted sessions to a separate bucket. The transcription, computer vision and full pipeline jobs all start with this stage. |
+| Data validation | [`pipeline/pre_validation_2.py`](pipeline/pre_validation_2.py) | Runs three checks per session: the number and size of the video files, codec and frame rate (ffprobe, on the first three videos), and the session metadata. Together they give a score from 0 to 100. A session is ready for processing when no check fails and the score is at least 60. The result goes into `pre_validation_report.json` in the session folder. In the pipeline, a failed session is logged as a warning and the run continues, so no recordings get lost. |
+| GDPR and ethics | [`Ethics_and_legal_compliance.pdf`](docs/reports/Ethics_and_legal_compliance.pdf) | An 18-page legal and ethical compliance document. It covers the legal basis under the GDPR (AVG), data minimisation and storage limits, and privacy by design: camera positioning, re-identification without biometrics, anonymous speaker diarization and on-premise storage. It ends with a DPIA summary and a bias assessment of the detection and diarization models. |
 
 ## How the system works
 
 <img src="docs/visuals/flowchart%20tastelab.png" alt="TasteLab flowchart: video input, validation and sorting, person detection and speech-to-text, model output, BUas AI server and MinIO, dashboard" width="520">
 
-1. **Intake and validation** (my part): new recordings in MinIO are grouped into sessions, validated and uploaded to a sorted bucket.
-2. **Speech**: transcription with Whisper and word-level speaker diarization (NVIDIA NeMo TitaNet embeddings with K-means). This is followed by sentiment and emotion analysis, keyword extraction, a summary and a sentiment timeline (Hugging Face Transformers).
-3. **Computer vision**: YOLOv8 person detection with Kalman-filter tracking per camera. Researchers label the person crops in the dashboard (human in the loop). A ResNet50 classifier trained on those labels then recognises participants across cameras and calculates how long they stay at each location.
-4. **Dashboard**: a Flask web app where researchers browse experiments, transcripts, emotions and tracking results, and label person crops.
+1. Intake and validation (my part). New recordings in MinIO are grouped into sessions, validated and uploaded to a sorted bucket.
+2. Speech. Whisper transcribes the audio, and NVIDIA NeMo TitaNet embeddings with K-means give every word a speaker label. Hugging Face models then add an emotion per segment, a summary and keywords.
+3. Computer vision. YOLOv8 detects people and a Kalman filter tracks them per camera. Researchers label the person crops in the dashboard. A ResNet50 classifier trained on those labels recognises participants across cameras, which shows how long each person stayed at each camera.
+4. Dashboard. A Flask web app where researchers browse experiments, transcripts, emotions and tracking results, and label person crops.
 
-Dagster runs these steps as jobs, with a daily schedule and a sensor that starts the re-identification training once a labeling job is done. Everything ran in Docker on a BUas server, with MinIO for storage and PostgreSQL behind the dashboard.
+Dagster runs these steps as jobs. A daily schedule starts the full pipeline, and a sensor starts the re-identification training when a labeling job is finished. Everything ran in Docker on a BUas server, with MinIO for storage and PostgreSQL behind the dashboard.
 
 ## Team & credits
 
 Team: Ayumi K., Jeremy van Gorp, Joey van Angelen, Lucas Duckworth, Scott Laans and Yash Yadav.
 
-**Code**
+Code:
 
 | Part | Folder | Made by |
 |---|---|---|
@@ -43,9 +43,9 @@ Team: Ayumi K., Jeremy van Gorp, Joey van Angelen, Lucas Duckworth, Scott Laans 
 | Person tracking and re-identification | [`computer_vision/`](computer_vision/) | Joey van Angelen |
 | Pipeline orchestration, NLP scripts and deployment | [`pipeline/`](pipeline/), [`config/`](config/) | TasteLab team |
 
-The speech and computer vision scripts in `pipeline/` are the versions of Jeremy's and Joey's work that were integrated into the Dagster pipeline.
+The speech and computer vision scripts in `pipeline/` are the versions of Jeremy's and Joey's work that were built into the Dagster pipeline.
 
-**Documents**
+Documents:
 
 | Document | Author |
 |---|---|
@@ -58,11 +58,13 @@ The speech and computer vision scripts in `pipeline/` are the versions of Jeremy
 
 ## Tech stack
 
-- **Pipeline & data engineering:** Python, Dagster, MinIO (S3-compatible object storage), rclone, FFmpeg/ffprobe, Docker
-- **Speech & NLP:** faster-whisper, NVIDIA NeMo (TitaNet), scikit-learn, Hugging Face Transformers, sentence-transformers, spaCy
-- **Computer vision:** PyTorch, Ultralytics YOLOv8, filterpy (Kalman filter), OpenCV, ResNet50
-- **Dashboard:** Flask, Flask-Login, SQLAlchemy, PostgreSQL (SQLite for local runs), Jinja2, Bootstrap 5, Chart.js, ApexCharts
-- **Code quality:** pre-commit with black, isort, flake8 and autoflake
+| Area | Tools |
+|---|---|
+| Pipeline and data engineering | Python, Dagster, MinIO (S3-compatible object storage), rclone, FFmpeg/ffprobe, Docker |
+| Speech and NLP | faster-whisper, NVIDIA NeMo (TitaNet), scikit-learn, Hugging Face Transformers, sentence-transformers, spaCy, Streamlit |
+| Computer vision | PyTorch, Ultralytics YOLOv8, filterpy (Kalman filter), OpenCV, ResNet50 |
+| Dashboard | Flask, Flask-Login, SQLAlchemy, PostgreSQL (SQLite for local runs), Jinja2, Bootstrap 5, Chart.js, ApexCharts |
+| Code quality | pre-commit with black, isort, flake8 and autoflake |
 
 ## Repository structure
 
@@ -82,7 +84,7 @@ tastelab/
 
 ## Running the code
 
-### Dashboard (runs locally)
+### Dashboard with demo data
 
 Tested with Python 3.11.
 
@@ -92,29 +94,35 @@ cd tastelab/dashboard
 python -m venv .venv
 .venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+python seed_demo_data.py      # optional: adds five synthetic demo experiments
 python main.py
 ```
 
-Open http://127.0.0.1:5000 and create an account via **Sign up**. Without any configuration the dashboard uses a local SQLite database and starts empty. The experiment data came from the BUas MinIO server, which is only reachable inside the university. To connect a PostgreSQL database or MinIO server, set the environment variables from [`dashboard/.env.example`](dashboard/.env.example).
+Open http://127.0.0.1:5000 and log in with `demo@example.com` and password `demo1234`. The demo experiments are made up. The real recordings and analyses are not part of this repository (see below), so without the seed script the dashboard starts empty. Manual annotation needs a MinIO server; [`dashboard/.env.example`](dashboard/.env.example) lists the settings.
 
-### Video organizer CLI (runs locally)
+### Video organizer CLI
 
-See [`deployment/cli/README.md`](deployment/cli/README.md). It comes with a batch of empty test files, so `process --dry-run` and `process --no-download --no-upload` work without any recordings or MinIO.
+See [`deployment/cli/README.md`](deployment/cli/README.md). With the included test files, `process --dry-run` and `process --no-download --no-upload` work without recordings or MinIO.
+
+### Speech-to-text
+
+Jeremy's tool runs on a normal CPU, so you can try it on your own audio file. It needs Python 3.10 or 3.11, FFmpeg and a few gigabytes of model downloads. See [`whisper_school_02/whisper_school_02/README.md`](whisper_school_02/whisper_school_02/README.md).
 
 ### Pipeline
 
-The pipeline needs the BUas infrastructure: a MinIO server with the TasteLab buckets, an rclone remote, an NVIDIA GPU and the pipeline's Docker image. Those are not part of this repository, so the pipeline cannot run end to end here. The code is included to show the implementation. See [`pipeline/README.md`](pipeline/README.md).
+The pipeline needs the BUas infrastructure: a MinIO server with the TasteLab buckets, an rclone remote, an NVIDIA GPU and the pipeline's Docker image. None of these are in this repository, so the pipeline can't run end to end here. The code is included to show how it works. See [`pipeline/README.md`](pipeline/README.md).
 
 ## Not in this repository
 
-- **Recordings, transcripts and other sample data.** They contain personal data of participants (GDPR).
-- **Parts that depended on the private BUas infrastructure:** the ETL module that synced the pipeline results into the dashboard database, the pipeline's Docker images, and a few helper scripts.
-- **Research papers we used.** See [`docs/references.md`](docs/references.md) for the links.
+- Recordings, transcripts and other real data, because they contain personal data of participants (GDPR).
+- Parts that depended on the private BUas infrastructure: the ETL module that synced pipeline results into the dashboard database, the pipeline's Docker images and a few helper scripts.
+- The research papers we used. [`docs/references.md`](docs/references.md) has the links.
 
 ## Licenses
 
-Each team member's component has its own MIT license:
+Each component has its own MIT license:
 
+- [`deployment/cli/LICENSE`](deployment/cli/LICENSE) (Lucas Duckworth)
 - [`dashboard/LICENSE`](dashboard/LICENSE) (Ayumi K.)
 - [`computer_vision/pipeline/LICENSE`](computer_vision/pipeline/LICENSE) (Joey van Angelen)
 - [`whisper_school_02/whisper_school_02/LICENSE`](whisper_school_02/whisper_school_02/LICENSE) (Jeremy van Gorp)

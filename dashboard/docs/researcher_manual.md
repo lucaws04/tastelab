@@ -1,74 +1,67 @@
-# TasteLab Dashboard: Research User Manual
-Welcome to the TasteLab Dashboard. This platform is designed to help you analyze multimodal experiment data (video and audio) without needing a technical background in data science.
+# TasteLab Dashboard: manual for researchers
 
-## Table of Contents
-1. [Network Requirements](#network-requirements)
-2. [Data Synchronization (The ETL Pipeline)](#data-synchronization-the-etl-pipeline)
-3. [Speech & Emotion Analysis (NLP)](#speech--emotion-analysis-nlp)
-4. [Participant Tracking & Movement (CV)](#participant-tracking--movement-cv)
-5. [Human-in-the-Loop Annotation](#human-in-the-loop-annotation)
-6. [Data Integrity & Thresholds](#data-integrity--thresholds)
+The TasteLab Dashboard shows the results of an experiment (video and audio) in a form you can use without a background in data science.
 
-## Network Requirements
-The TasteLab Dashboard is hosted locally on the BUas internal servers. For security and data privacy, it is not accessible via the public internet.
+## Contents
 
-- **On-Premise Access:** You must be physically present at the BUas campus and connected to the Eduroam or local faculty Wi-Fi.
-- **Remote Access (Working from Home):** 1. You must use a **VPN (Virtual Private Network)** to create a secure tunnel to the campus network. 2. Ensure you are using the official BUas VPN client (e.g., FortiClient). 3. **Crucial:** Once the VPN is connected, you must verify that "BUas" or the "Campus Network" is the active gateway in your VPN settings, otherwise the dashboard URL will not resolve.
+1. [Access](#access)
+2. [Data synchronization](#data-synchronization)
+3. [Speech and emotion analysis](#speech-and-emotion-analysis)
+4. [Participant tracking and movement](#participant-tracking-and-movement)
+5. [Human-in-the-loop annotation](#human-in-the-loop-annotation)
+6. [Reading the results carefully](#reading-the-results-carefully)
 
-## Data Synchronization (The ETL Pipeline)
-The dashboard uses an automated "Sync and Store" pipeline to fetch the latest experiment data from MinIO storage.
+## Access
 
-#### How It Works
-- **Automated Refresh:** The system is scheduled to automatically scan and import new data every 24 hours.
-- **Manual Refresh:** If you have just uploaded new experiment files and don't want to wait, you can manually trigger the pipeline.
-- **The Sync Button:** Look for the "Sync Minio" button (or the 🔄 refresh icon) in the navigation bar or experiment list.
-- **Speed:** While the initial raw analysis is heavy, the sync button processes the data into the dashboard in just a few seconds, making the insights immediately queryable.
+During the project the dashboard ran on a BUas server that was not reachable from the internet. You had to be on the campus network (Eduroam or the faculty Wi-Fi) or connected through the BUas VPN (FortiClient), with BUas set as the active gateway.
 
-> **Note:** The ETL sync module is not part of this portfolio copy, because it depended on the private BUas MinIO server. In this copy the sync button shows an error message.
+This portfolio copy runs on your own computer instead. The [dashboard README](../README.md) explains how to start it.
 
-## Speech & Emotion Analysis (NLP)
-The dashboard automatically processes audio to provide a deep dive into participant interactions.
+## Data synchronization
 
-#### Key Features
-- **AI Summary:** View an auto-generated overview of the key points discussed during the session.
-- **Emotion Timeline:** Track 17 different emotions across the duration of the experiment.
-- **Complex Moments:** Look for segments where multiple emotions are detected simultaneously (e.g., "Happy" and "Hopeful" appearing together).
-- **Keyword Extraction:** Review the top 20 keywords ranked by TF-IDF scores to identify the most significant topics.
-- **Action Items & Questions:** Access a list of tasks identified by the AI and questions asked during the experiment, along with confidence metrics.
+In the original setup, an ETL module fetched new results from the MinIO storage server every 24 hours. When you had just finished an experiment, you could press the Sync Data button at the top of the experiment overview to fetch the results straight away.
 
-## Participant Tracking & Movement (CV)
-The Computer Vision (CV) model tracks how participants move within the TasteLab facility.
+The ETL module is not part of this portfolio copy, because it depended on the private BUas MinIO server. The Sync Data button therefore shows an error. To see example data, run `python seed_demo_data.py` in the dashboard folder.
 
-#### Analytics Tools
+## Speech and emotion analysis
 
-- **Movement Heatmaps:** Visualize spatial activity levels across different camera zones, such as the "Food Station" or "Door".
-- **Zone Occupancy:** View a table showing the percentage of time participants spent in specific camera views (e.g., CAM4: 52.6%).
-- **Participant Tracking Cards:** Check how many cameras captured a specific person and the total duration of their movements.
-- **Multi-Camera Patterns:** Identify cross-camera movement patterns to understand how participants navigate the space.
+The pipeline transcribes the audio and analyses the text. The dashboard shows the results:
 
-## Human-in-the-Loop Annotation
-To ensure high research validity, you can manually verify and label participants to train the AI model.
+- an AI summary of what was discussed;
+- an emotion label for every transcript segment, and a chart of how often each emotion occurs;
+- moments where several emotions were detected at the same time (for example happy and hopeful);
+- action items and the questions people asked, each question with a confidence score;
+- the full transcript with timestamps.
 
-#### The Labeling Workflow
+## Participant tracking and movement
 
-- **Identify:** The dashboard displays images of people detected by the system.
-- **Label:** Assign a specific ID or role to the detection (e.g., "Participant A", "Facilitator").
-- **Train:** Once enough labels are collected, the system triggers model training to recognize those specific participants throughout the rest of the video.
-- **Refine:** Use the "Undo" or "Skip" buttons to correct assignments or remove low-quality detections.
+The computer vision model follows participants through the room with four cameras. The dashboard shows:
 
-## Data Integrity & Thresholds
-When conducting your research, keep the following constraints in mind:
+- a heatmap of the four camera zones, from green (least time) to red (most time);
+- a table with the share of time spent in each camera view;
+- a card for every participant with the number of cameras that saw them and their total time;
+- a timeline slider that replays where each participant was.
 
-- **Confidence Filtering:** The system automatically filters out predictions below a certain threshold to ensure only actionable insights are shown.
-- **Transcription Accuracy:** NLP confidence scores for questions and topics typically range between 60-80%.
-- **Synchronization:** While the ETL pipeline aligns timestamps, slight misalignments between separate audio and video feeds may occur; always verify critical moments using the timestamped transcript.
+## Human-in-the-loop annotation
 
-## Need Help?
-If you encounter any issues or have questions about using the TasteLab Dashboard, please open an issue in the GitHub repository.
+The re-identification model learns from labels that researchers give. Labeling needs a MinIO server with labeling jobs that the pipeline created.
 
-For detailed technical documentation, refer to the [Technical Report](Technical_report_dashboard.pdf). The ETL sync module is not part of this portfolio copy, because it depended on the private BUas MinIO server.
+1. Open a job on the Manual Annotation page and enter the number of participants.
+2. For each group of person crops, choose the right person (Person 1, Person 2 and so on). Use Mark Staff for people who are not participants.
+3. Use Undo to fix a wrong label and Skip to leave out crops of poor quality.
+4. When a job is finished, the labeled crops are copied to MinIO. The pipeline then trains the model on them, so it can recognise those participants in the rest of the video.
+
+## Reading the results carefully
+
+- The questions come with a confidence score. Check low scores yourself.
+- Audio and video are separate streams, so they can be slightly out of sync. Check important moments against the timestamped transcript.
+
+## Need help?
+
+If something doesn't work, open an issue in the GitHub repository. The [technical report](Technical_report_dashboard.pdf) explains how the dashboard was built.
 
 ---
-**Last Updated:** January 2026
 
-**Maintained by:** Ayumi K.
+Last updated: December 2026
+
+Developed by: Ayumi K.

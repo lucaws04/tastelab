@@ -1,100 +1,90 @@
-# Person Re-Identification Pipeline
+# Person re-identification pipeline
 
-## Overview
-This pipeline provides an end-to-end solution for person re-identification across multiple video feeds. It automatically detects, tracks, and identifies individuals across different camera angles using deep learning and computer vision techniques.
+This pipeline detects, tracks and identifies people in recordings from several cameras. It uses deep learning for detection and appearance features, and a classifier that learns to recognise each participant.
 
-## Pipeline Architecture
+## How it fits together
 
-The system consists of four main components that work together:
+The pipeline has four parts.
 
-### 1. **Automatic Labeling & Tracking** (`autolabel.py`)
-- **Purpose**: Extracts and tracks individuals from multiple video sources
-- **Key Features**:
-  - YOLOv8-based person detection with configurable confidence thresholds
-  - Kalman filter-based tracking for smooth trajectory prediction
-  - ResNet50 feature embeddings for appearance-based re-identification
-  - IOU (Intersection over Union) and cosine similarity matching
-  - Automatic cropping and saving of person images organized by track ID
- 
+### 1. Tracking and crops (`autolabel.py`)
 
-### 2. **Model Training** (`train.py`)
-- **Purpose**: Trains a classification model to identify specific individuals
-- **Architecture**: ResNet50 with custom classification head
-- **Features**:
-  - Data augmentation (random crops, flips, color jitter)
-  - Train/validation split with configurable ratios
-  - Learning rate scheduling
-  - Best model checkpointing based on validation accuracy
-- **Output**:
-  - Trained model weights: `person_id_resnet50.pth`
-  - Class mapping JSON: `person_id_class_mapping.json`
+`run_tracking(video_paths)` follows every person in each video and saves crops of them:
 
-### 3. **Inference** (`inference.py`)
-- **Purpose**: Predicts person identity from new images
-- **Process**:
-  - Loads trained model and class mappings
-  - Applies standard preprocessing transforms
-  - Returns predicted person ID
+- YOLOv8 detects people above a confidence threshold;
+- a Kalman filter predicts where each track moves next;
+- ResNet50 embeddings describe what a person looks like;
+- detections are matched to tracks with IOU and cosine similarity;
+- the crops are saved per camera and per track ID.
 
-### 4. **Pipeline Orchestration** (`pipeline.py`)
-- **Purpose**: Executes the complete workflow
-- **Workflow**:
-  1. Run tracking on all video feeds
-  2. Train the identification model on tracked data
-  3. Perform inference on test images
+### 2. Training (`train.py`)
 
-## Key Technical Details
+`run_training(DATASET_ROOT, SUBFOLDERS)` trains a ResNet50 with a new classification head to recognise each participant. It uses data augmentation (random crops, flips and colour jitter) on the training set, an 80/20 train/validation split, a learning rate schedule, and keeps the model with the best validation accuracy. It writes:
 
-### Tracking Parameters
-- **Confidence Threshold**: 0.5 (for person detection)
-- **IOU Threshold**: 0.3 (for track-detection association)
-- **Similarity Threshold**: 0.5 (for appearance matching)
-- **Max Track Age**: 30 frames (before track removal)
-- **Aspect Ratio Filtering**: 0.3 - 3.0 (to filter invalid crops)
+- `person_id_resnet50.pth`: the trained weights
+- `person_id_class_mapping.json`: the mapping from class index to person ID
 
-### Training Configuration
-- **Batch Size**: 32
-- **Epochs**: 15
-- **Learning Rate**: 1e-4 with AdamW optimizer
-- **Weight Decay**: 1e-4
-- **Scheduler**: StepLR (step_size=5, gamma=0.1)
-- **Train/Val Split**: 80/20
+### 3. Inference (`inference.py`)
 
-### Hardware Support
-- Automatic GPU detection with CUDA
-- CPU fallback if GPU unavailable
+Loads the trained model and the class mapping, preprocesses an image and returns the predicted person ID.
+
+### 4. Running everything (`pipeline.py`)
+
+A script that runs tracking, training and inference on a test image in one go.
+
+## Settings
+
+Tracking (in `run_tracking()`):
+
+| Setting | Value |
+|---|---|
+| Detection confidence threshold | 0.5 |
+| IOU threshold for matching | 0.3 |
+| Similarity threshold for appearance matching | 0.5 |
+| Maximum track age before removal | 30 frames |
+| Allowed aspect ratio of a crop | 0.3 to 3.0 |
+
+Training (in `run_training()`):
+
+| Setting | Value |
+|---|---|
+| Batch size | 32 |
+| Epochs | 15 |
+| Optimizer | AdamW, learning rate 1e-4, weight decay 1e-4 |
+| Scheduler | StepLR (step size 5, gamma 0.1) |
+| Train/validation split | 80/20 |
+
+The code uses the GPU when CUDA is available and falls back to the CPU otherwise.
 
 ## Installation
 
 ```bash
-pip install torch torchvision opencv-python ultralytics filterpy numpy pillow tqdm
+pip install -r requirements.txt
 ```
 
 ## Usage
 
-### Basic Pipeline Execution
+### Full run
 
-```python
-# Define video paths
-VIDEO_PATHS = [
-    "path/to/video1.mp4",
-    "path/to/video2.mp4",
-    "path/to/video3.mp4",
-    "path/to/video4.mp4"
-]
+`pipeline.py` reads its settings from the constants at the top of the file. Set `VIDEO_PATHS`, `DATASET_ROOT`, `SUBFOLDERS` and `TEST_IMAGE` to your own files, then run:
 
-# Run the complete pipeline
-import pipeline
-
-# This will:
-# 1. Track all persons across videos
-# 2. Train identification model
-# 3. Run inference on test images
+```bash
+python pipeline.py
 ```
 
-### Individual Component Usage
+Training needs labeled data. Tracking saves crops per track (`camera_1/id_0/`, `camera_1/id_1/` and so on), but one person can get several track IDs. Before you train, sort the crops into one folder per person with a numeric name, because `train.py` only reads folders whose name is a number:
 
-#### Track Only
+```
+<DATASET_ROOT>/
+└── <subfolder>/          # one of the names in SUBFOLDERS
+    ├── 1/                # all crops of person 1
+    ├── 2/
+    └── ...
+```
+
+### Separate steps
+
+Tracking only:
+
 ```python
 import autolabel
 
@@ -102,7 +92,8 @@ VIDEO_PATHS = ["video1.mp4", "video2.mp4"]
 autolabel.run_tracking(VIDEO_PATHS)
 ```
 
-#### Train Only
+Training only:
+
 ```python
 import train
 
@@ -111,20 +102,18 @@ SUBFOLDERS = ["camera_1", "camera_2"]
 train.run_training(DATASET_ROOT, SUBFOLDERS)
 ```
 
-#### Inference Only
+Inference only:
+
 ```python
 import inference
 
-# Load model
 idx_to_class = inference.load_class_mapping()
 model = inference.load_model(num_classes=len(idx_to_class))
-
-# Predict
 predicted_id = inference.infer("test_image.jpg", model, idx_to_class)
 print("Predicted ID:", predicted_id)
 ```
 
-## Output Structure
+## Output
 
 ```
 Total_Output2/
@@ -147,98 +136,91 @@ person_id_class_mapping.json
 
 ## Dependencies
 
-- **PyTorch** & **torchvision** - Deep learning framework
-- **OpenCV** (cv2) - Video processing and image operations
-- **Ultralytics** - YOLOv8 object detection
-- **filterpy** - Kalman filtering for tracking
-- **NumPy** - Numerical operations
-- **PIL** (Pillow) - Image loading
-- **tqdm** - Progress bars
+- PyTorch and torchvision for the models
+- OpenCV for reading videos and processing images
+- Ultralytics for YOLOv8 detection
+- filterpy for the Kalman filter
+- NumPy, Pillow and tqdm
 
-## Customization Options
+## Changing settings
 
-### In `autolabel.py`
-- **`OUTPUT_DIR`**: Change output directory location
-- **`YOLO_MODEL`**: Select different YOLO models (yolov8n, yolov8s, yolov8m, etc.)
-- **`CONFIDENCE`**: Adjust detection confidence threshold
-- **`IOU_THRESHOLD`**: Modify track-detection association strictness
-- **`SIMILARITY_THRESHOLD`**: Adjust appearance matching sensitivity
-- **`MAX_AGE`**: Change how long tracks persist without updates
-- **`CROP_CAMERAS`**: Set which cameras should use partial frame cropping
-- **`MIN_ASPECT` / `MAX_ASPECT`**: Filter detections by aspect ratio
+The settings are local constants at the top of `run_tracking()` in `autolabel.py` and `run_training()` in `train.py`. Edit them there.
 
-### In `train.py`
-- **`BATCH_SIZE`**: Adjust based on GPU memory
-- **`EPOCHS`**: Increase for better convergence
-- **`LR`**: Modify learning rate
-- **`USE_PERCENT_OF_DATA`**: Use subset of data for faster experimentation
-- **`TRAIN_SPLIT`**: Change train/validation ratio
+In `run_tracking()`:
+- `OUTPUT_DIR`: output folder
+- `YOLO_MODEL`: YOLO model (`yolov8n.pt`, `yolov8s.pt`, `yolov8m.pt` and so on)
+- `CONFIDENCE`: detection threshold
+- `IOU_THRESHOLD`: how strictly detections are matched to tracks
+- `SIMILARITY_THRESHOLD`: how similar two appearances must be to count as the same person
+- `MAX_AGE`: how many frames a track survives without a match
+- `CROP_CAMERAS`: cameras for which only part of the frame is used
+- `MIN_ASPECT` / `MAX_ASPECT`: allowed aspect ratio of a crop
+- `FORCE_CPU`: run on the CPU even when a GPU is available
 
-## How It Works
+In `run_training()`:
+- `BATCH_SIZE`: lower it if the GPU runs out of memory
+- `EPOCHS`: number of training epochs
+- `LR`: learning rate
+- `USE_PERCENT_OF_DATA`: use part of the data for quick experiments
+- `TRAIN_SPLIT`: share of the data used for training
 
-### Tracking Process
-1. **Detection**: YOLO detects persons in each frame
-2. **Feature Extraction**: ResNet50 extracts appearance features from each detection
-3. **Prediction**: Kalman filters predict track positions
-4. **Association**: Detections matched to tracks using IOU and cosine similarity
-5. **Update**: Matched tracks updated; unmatched detections create new tracks
-6. **Pruning**: Old tracks removed after `MAX_AGE` frames without updates
+## How it works
 
-### Training Process
-1. **Data Loading**: Reads tracked images organized by person ID
-2. **Augmentation**: Applies random transforms to training data
-3. **Training Loop**: Fine-tunes ResNet50 with cross-entropy loss
-4. **Validation**: Evaluates on held-out data each epoch
-5. **Checkpointing**: Saves best model based on validation accuracy
+Tracking:
+1. YOLO detects the people in each frame.
+2. ResNet50 extracts appearance features for each detection.
+3. Kalman filters predict the position of each track.
+4. Detections are matched to tracks with IOU and cosine similarity.
+5. Matched tracks are updated, and unmatched detections start new tracks.
+6. Tracks without a match for `MAX_AGE` frames are removed.
 
-### Inference Process
-1. **Preprocessing**: Resizes and normalizes input image
-2. **Forward Pass**: Runs through trained model
-3. **Classification**: Returns person ID with highest confidence
+Training:
+1. The images are read from the numbered person folders.
+2. Random transformations are applied to the training images.
+3. ResNet50 is fine-tuned with cross-entropy loss.
+4. After every epoch the model is evaluated on the validation set.
+5. The model with the best validation accuracy is saved.
 
-## Limitations & Considerations
+Inference:
+1. The input image is resized and normalised.
+2. The model runs on it.
+3. The person ID with the highest score is returned.
 
-- **Camera-specific tracking**: Tracks are independent per camera; cross-camera re-identification requires the trained model
-- **Video quality dependency**: Performance heavily depends on video resolution and lighting conditions because of tuning on fixed environment
-- **Occlusion handling**: Partial occlusions may cause track fragmentation
-- **Training requirements**: Needs sufficient images per person (recommended: 50+ per ID)
-- **Computational requirements**: GPU strongly recommended for real-time processing
-- **Track ID consistency**: Track IDs from autolabeling may need manual review before training
+## Limitations
 
-## Performance Tips
+- Tracks are separate per camera. Recognising a person across cameras needs the trained model.
+- The results depend a lot on video quality and lighting, because the settings were tuned for one room.
+- When someone is partly hidden, a track can break into pieces.
+- Training needs enough images per person (about 50 or more).
+- A GPU is strongly recommended.
+- Track IDs from tracking need a manual check before training (see [Usage](#usage)).
 
-- Use GPU for 10-20x speedup
-- Reduce `CONFIDENCE` threshold if missing detections
-- Increase `IOU_THRESHOLD` if too many false associations
-- Lower `BATCH_SIZE` if running out of GPU memory
-- Use `USE_PERCENT_OF_DATA < 1.0` for quick testing
+## Performance tips
+
+- A GPU is roughly 10 to 20 times faster.
+- Lower `CONFIDENCE` if people are missed.
+- Raise `IOU_THRESHOLD` if tracks get mixed up too often.
+- Lower `BATCH_SIZE` if you run out of GPU memory.
+- Set `USE_PERCENT_OF_DATA` below 1.0 for quick tests.
 
 ## Troubleshooting
 
-**Issue**: No detections found
-- **Solution**: Lower `CONFIDENCE` threshold or check video format
-
-**Issue**: Too many track switches
-- **Solution**: Increase `SIMILARITY_THRESHOLD` or adjust `IOU_THRESHOLD`
-
-**Issue**: Out of memory
-- **Solution**: Reduce `BATCH_SIZE` or use CPU (`FORCE_CPU = True`)
-
-**Issue**: Poor training accuracy
-- **Solution**: Collect more images per person, increase `EPOCHS`, or clean mislabeled data
+- No detections: lower `CONFIDENCE` or check the video format.
+- Too many track switches: raise `SIMILARITY_THRESHOLD` or adjust `IOU_THRESHOLD`.
+- Out of memory: lower `BATCH_SIZE` or set `FORCE_CPU = True`.
+- Low training accuracy: collect more images per person, train for more epochs or clean up wrong labels.
+- "No valid images found": check that the person folders have numeric names (see [Usage](#usage)).
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
+MIT, see [LICENSE](LICENSE).
 
 ## Citation
 
 If you use this pipeline in your research, please cite:
 
-Joey van Angelen. (2026). Automatic data collection pipeline for the Tastelab. GitHub. https://github.com/BredaUniversityADSAI/2025-26ab-fai3-specialisation-project-team-tastelab.git
-
+Joey van Angelen (2026). Automatic data collection pipeline for the TasteLab. Developed in the BUas team repository (private); this copy is part of https://github.com/lucaws04/tastelab.
 
 ## Contact
 
-Joey van Angelen 
+Joey van Angelen

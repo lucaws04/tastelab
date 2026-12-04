@@ -1,79 +1,77 @@
 # TasteLab Dashboard
 
-A Flask-based research analytics platform that turns the output of the TasteLab pipeline into visualizations and analyses for researchers. It helps them make sense of multimodal experiment data with views for speech analysis and for tracking people across the camera feeds.
+A Flask web app that shows the output of the TasteLab pipeline to researchers. For every experiment it combines the speech analysis with the tracking of people across the camera feeds.
 
-**Project Duration:** September 1, 2025 - January 23, 2026
+Project duration: September 1, 2025 to January 23, 2026.
 
-## Overview
+## Why
 
-The TasteLab Dashboard bridges the gap between raw data collection and academic research by automating complex analysis workflows. It specifically addresses challenges such as limited student accessibility, inefficient manual data merging, and the labor-intensive nature of manual annotation.
+Researchers used to merge recordings and sensor data by hand and annotate everything themselves, and students had little access to the results. The dashboard puts the processed data of each experiment in one place and lets non-technical researchers explore it.
 
-## Key Features
+## Features
 
-- **Speech-to-Text & Analysis:** Transcripts of each experiment with AI-generated summaries, detected questions, keywords and emotions per segment
-- **People Tracking:** See where each participant was during the experiment, based on the person re-identification results
-- **Movement Heatmaps:** Visualize which camera zones were visited most and identify movement patterns
-- **Interactive Timeline:** Step through an experiment with a timeline slider, together with the timestamped transcript segments
-- **Emotion Detection:** Emotion and sentiment per transcript segment
-- **Manual Annotation:** Label person crops (human in the loop) so the re-identification model can be trained
-- **Research-Friendly UI:** Designed for non-technical researchers with a modern, intuitive interface
+- Experiments: an overview with tag and month filters, archive and restore, and a form to add an experiment by hand.
+- Experiment page: the AI summary, the first transcript lines with their emotions, an emotion chart, detected questions and action items, a movement heatmap and a timeline slider that replays where each participant was.
+- Speech to text: the full transcript with timestamps, the summary, highlights, action items, moments with mixed emotions and the questions people asked.
+- Detection and tracking: a heatmap of the four camera zones, time per zone, a participant list with a filter and a timeline.
+- Manual annotation: researchers label person crops (human in the loop), so the pipeline can train the re-identification model. This needs a MinIO server and labeling jobs from the pipeline.
+- Accounts: sign-up, login and a profile page.
 
-## Original Hosting
+## Original hosting
 
-During the project the dashboard ran on a private BUas server. Because it handles sensitive research data, it was only reachable from the BUas campus network or through the BUas VPN. This portfolio copy runs locally (see [Getting Started](#getting-started)).
+During the project the dashboard ran on a private BUas server. Because it handles sensitive research data, it was only reachable from the BUas campus network or through the BUas VPN. This portfolio copy runs locally (see [Getting started](#getting-started)).
 
-## Data Connectivity & ETL Pipeline
+## Data sync
 
-In the original setup an ETL (Extract, Transform, Load) module (`sync/`) fetched the pipeline results from the MinIO storage server and loaded them into PostgreSQL, automatically every 24 hours or manually with the **Sync Data** button.
+In the original setup, an ETL module (`sync/`) fetched the pipeline results from MinIO and loaded them into PostgreSQL, every 24 hours and whenever someone pressed the Sync Data button.
 
-The `sync/` module is **not part of this copy**, because it depended on the private BUas MinIO server. Without it the **Sync Data** button shows an error message, and the daily sync is turned off (`SCHEDULER_ENABLED=false`).
+That module is not part of this copy, because it depended on the private BUas MinIO server. The Sync Data button therefore shows an error, and the daily sync is off (`SCHEDULER_ENABLED=false`). Use the demo data instead.
 
-## Getting Started
+## Getting started
 
-### Prerequisites
+You need Python 3.9 or newer (tested with 3.11) and Git. PostgreSQL is optional; without it the dashboard uses a local SQLite file.
 
-- [**Python 3.9+**](https://python.org/downloads/) (tested with Python 3.11)
-- [**Git**](https://git-scm.com/downloads/)
-- [**PostgreSQL**](https://www.postgresql.org/download/) (optional: without it the dashboard uses a local SQLite file)
-
-### Installation
-
-1. **Clone the repository and go to the dashboard folder**
+1. Clone the repository and go to the dashboard folder:
    ```bash
    git clone https://github.com/lucaws04/tastelab.git
    cd tastelab/dashboard
    ```
 
-2. **Create and activate a virtual environment**
+2. Create and activate a virtual environment:
    ```bash
    python -m venv .venv
    .venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
    ```
 
-3. **Install the required packages**
+3. Install the packages:
    ```bash
    pip install -r requirements.txt
    ```
 
-4. **Run the application**
+4. Optionally, load the demo data. This creates the account `demo@example.com` (password `demo1234`) and five made-up experiments with transcripts, emotions and tracking data:
+   ```bash
+   python seed_demo_data.py
+   ```
+   Running it again replaces the demo experiments and leaves other data alone.
+
+5. Start the app:
    ```bash
    python main.py
    ```
-
-   The application now runs at `http://127.0.0.1:5000/`. Create an account via **Sign up**. On first start the database tables are created automatically.
+   It runs at `http://127.0.0.1:5000/`. Log in with the demo account or create your own via Sign up. The database tables are created on the first start.
 
 ### Configuration
 
-All settings come from environment variables; [`.env.example`](.env.example) lists them. Without any of them the dashboard starts with a local SQLite database (`instance/tastelab.db`) and a development secret key.
+All settings come from environment variables, listed in [`.env.example`](.env.example). Without them the dashboard uses a local SQLite database (`instance/tastelab.db`) and a development secret key.
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///tastelab.db` | Database connection, for example `postgresql://username:password@localhost:5432/tastelab` |
 | `SECRET_KEY` | development key | Flask session key; always set it in production |
-| `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_SECURE` | not set | MinIO connection, only needed for manual annotation and re-ID labeling |
+| `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_SECURE` | not set | MinIO connection, needed for manual annotation |
 | `SCHEDULER_ENABLED` | `false` | Daily MinIO sync (needs the `sync/` module) |
 
-## Project Structure
+## Project structure
 
 ```
 dashboard/
@@ -83,81 +81,61 @@ dashboard/
 │   └── Technical_report_dashboard.pdf
 │
 ├── static/                       # CSS and images
-│   ├── css/                      # Stylesheets per page (base, home, experiments, ...) + README.md
-│   └── images/                   # 404.jpg, 500.jpg, buas.gif + README.md
+│   ├── css/                      # One stylesheet per page plus base.css, and a README
+│   └── images/                   # 404.jpg, 500.jpg, buas.gif and a README
 │
-├── templates/                    # Jinja2 HTML templates (base, home, experiments, speech-to-text,
-│                                 # detection-tracking, manual-annotation, ...) + README.MD
+├── templates/                    # Jinja2 HTML templates and a README
 │
 ├── .env.example                  # Environment variables
-├── auth.py                       # Authentication (login, sign-up, profile)
+├── auth.py                       # Login, sign-up and logout
 ├── config.py                     # Configuration settings
-├── db_names.py                   # Database table and column names
-├── main.py                       # Main Flask application (local development)
-├── main_docker.py                # Entry point inside the Docker container
+├── db_names.py                   # Table and column names
+├── main.py                       # Flask app for local use
+├── main_docker.py                # Entry point that was used in the Docker image
 ├── minio_config.py               # MinIO client and buckets
 ├── models.py                     # Database models
-├── reid_blueprint.py             # Person re-identification labeling routes
+├── reid_blueprint.py             # Re-identification labeling routes (kept for reference)
+├── seed_demo_data.py             # Fills the database with synthetic demo data
 ├── views.py                      # Page and API routes
-├── requirements.txt              # Python dependencies
+├── requirements.txt              # Python packages
 └── LICENSE
 ```
 
-## Architecture & Code Organization
+## Code organisation
 
-The application follows a modular Flask architecture:
+- `views.py` holds the routes for the pages and the JSON API (for example `/experiments`, `/speech-to-text` and `/api/experiment/<id>/tracking_data`) and passes the data to the templates.
+- `models.py` defines the database schema with SQLAlchemy: users, experiments, the NLP analysis with its transcript segments, keywords and questions, and the tracking analysis.
+- `db_names.py` keeps all table and column names in one place, which makes schema changes safer.
+- `minio_config.py` creates the MinIO client from the environment variables and defines the buckets for manual annotation.
+- `reid_blueprint.py` contains labeling routes under `/reid`. Their templates are not part of this copy, so these routes are not linked in the app.
 
-* **`views.py`**: Handles the application routing and logic. It defines the Blueprints, manages URL endpoints (like `/experiments`, `/profile`), and connects the frontend templates to the backend data.
-* **`models.py`**: Defines the database schema using SQLAlchemy. It represents the data structure (Users, Experiments, NLP Analysis) as Python classes.
-* **`db_names.py`**: A centralized configuration file containing constant strings for table and column names. This ensures consistency across the application and makes refactoring database schema names safer and easier.
-* **`minio_config.py`**: Creates the MinIO client from environment variables and defines the buckets for manual annotation.
-
-> **Note:** Detailed documentation for specific modules can be found in the `README.md` files in their subdirectories.
+The folders `docs/`, `static/` and `templates/` each have their own README.
 
 ## Dependencies
 
-The project uses the following main packages:
-
-- **Flask 3.1.2**
-- **Flask-Login 0.6.3**
-- **Flask-SQLAlchemy 3.1.1**
-- **Flask-APScheduler 1.13.1**
-- **MinIO client 7.2.20**
-
-For a complete list, see [`requirements.txt`](requirements.txt).
+The main packages are Flask 3.1.2, Flask-Login 0.6.3, Flask-SQLAlchemy 3.1.1, Flask-APScheduler 1.13.1 and the MinIO client 7.2.20. See [`requirements.txt`](requirements.txt) for the full list.
 
 ## Development
 
-`python main.py` runs the app with debug mode on. The auto-reloader is off (`use_reloader=False`), so restart the app after changing the code.
+`python main.py` runs the app in debug mode. The auto-reloader is off (`use_reloader=False`), so restart the app after you change the code.
 
 ## Troubleshooting
 
-**Issue: `python: command not found`**
-- Make sure Python is installed and added to your system PATH
-- Try using `python3` instead of `python`
+- `python: command not found`: check that Python is installed and on your PATH, or try `python3`.
+- `pip: command not found`: use `python -m pip` instead.
+- Port 5000 is already in use: stop the other program, or change the last line of `main.py` to `app.run(debug=True, use_reloader=False, port=5001)`.
+- Manual annotation says "MinIO is not configured": that is expected without a MinIO server. Set the `MINIO_*` variables from `.env.example` to connect one.
 
-**Issue: `pip: command not found`**
-- Try using `python -m pip` instead of `pip`
+## Docker deployment
 
-**Issue: Port already in use**
-- The default port 5000 might be occupied
-- Stop the other program, or change the last line of `main.py` to `app.run(debug=True, use_reloader=False, port=5001)`
-
-**Issue: Manual annotation shows "MinIO is not configured"**
-- Expected without a MinIO server. Set the `MINIO_*` variables from `.env.example` to connect one
-
-## Docker Deployment
-
-On the BUas server the dashboard ran as a Docker container, deployed with Portainer (see [`docker_compose.yml`](../docker_compose.yml) in the repository root). The Dockerfile is not part of this copy.
-
-* **Entry Point:** `main_docker.py` is configured for the containerized environment (binds to `0.0.0.0` on port `3139`).
+On the BUas server the dashboard ran as a Docker container managed with Portainer (see [`docker_compose.yml`](../docker_compose.yml) in the repository root). The Dockerfile is not part of this copy. `main_docker.py` was the entry point inside the container. It listens on `0.0.0.0` port `3139` and uses its own SQLite settings instead of `config.py`.
 
 ## License
 
-Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
+Distributed under the MIT License. See [LICENSE](LICENSE).
 
 ---
 
-**Last Updated:** December 2026
+Last updated: December 2026
 
-**Maintained by:** Ayumi K.
+Developed by: Ayumi K.

@@ -76,7 +76,7 @@ Presentation recorded in tastelab. Lecturer presents, then audience asks questio
 **Accuracy**:
 - ~90-95% correct speaker identification when speaker count is known
 - Each word receives its own individual speaker label during processing (not entire sentences)
-- Words are then grouped into sentences/segments in the final output for readability, but each word retains its individual speaker label
+- Words are then grouped into sentences/segments in the final output for readability; a new segment starts whenever the speaker changes
 - Confidence scores show certainty level (0.364 = 36.4% confident for K=3, which is expected near theoretical baseline of 0.333)
 
 ---
@@ -113,7 +113,7 @@ Research meeting in tastelab with 5 researchers discussing experiment results an
 **Accuracy**:
 - ~90-95% correct speaker identification when speaker count is known
 - Word-level attribution: Each word receives its own individual speaker label during processing (not entire sentences)
-- Words are then grouped into sentences/segments in the final output for readability, but each word retains its individual speaker label in the JSON output
+- Words are then grouped into sentences/segments in the final output for readability; a new segment starts whenever the speaker changes (the JSON output stores one label per segment)
 - Low error rate (~5-10% mislabeling) compared to sentence-level approach (43% error rate)
 
 ---
@@ -149,7 +149,7 @@ Food/beverage experiment in tastelab. 5 participants taste samples and provide v
 **Accuracy**:
 - ~90-95% correct participant identification when speaker count is known
 - Word-level attribution: Each word receives its own individual speaker label during processing, capturing individual words correctly even during rapid speaker switches
-- Words are then grouped into sentences/segments in the final output for readability, but each word retains its individual speaker label in the JSON output
+- Words are then grouped into sentences/segments in the final output for readability; a new segment starts whenever the speaker changes (the JSON output stores one label per segment)
 - Error reduction: 83% fewer errors compared to sentence-level approach (43% → 5-10% error rate)
 
 ---
@@ -202,10 +202,10 @@ Teachers have meetings in tastelab (e.g., staff meetings, planning sessions, cur
 - Internal reference: Searchable transcripts for future planning sessions
 
 **Accuracy**:
-- ~90-95% correct teacher identification when speaker count is known (3 speakers)
+- No formal evaluation (DER) was run; rough estimate ~80% correct teacher identification when speaker count is known (3 speakers)
 - Error rate: ~20% with 3 speakers. Higher speaker counts increase error rate due to K-means clustering limitations (4+ speakers may have 25-30% error rate)
 - Word-level attribution: Each word receives its own individual speaker label during processing, ensuring accurate attribution even during rapid discussions
-- Words are then grouped into sentences/segments in the final output for readability, but each word retains its individual speaker label in the JSON output
+- Words are then grouped into sentences/segments in the final output for readability; a new segment starts whenever the speaker changes (the JSON output stores one label per segment)
 - Low error rate compared to manual transcription (which may have ~15% attribution errors)
 
 ---
@@ -224,7 +224,7 @@ Teachers have meetings in tastelab (e.g., staff meetings, planning sessions, cur
 - Processes each word individually (millisecond precision)
 - Assigns each word to correct speaker based on voice characteristics during processing
 - Solution: "bitter" correctly assigned to Participant A, "sweet" correctly assigned to Participant B
-- Output: Words are grouped into sentences/segments for readability, but each word retains its individual speaker label in the JSON output
+- Output: Words are grouped into sentences/segments for readability; a new segment starts whenever the speaker changes (the JSON output stores one label per segment)
 - Error rate: ~5-10% (83% reduction in errors)
 
 ### Why This Matters
@@ -234,7 +234,7 @@ Teachers have meetings in tastelab (e.g., staff meetings, planning sessions, cur
 - Analyze individual contributions (per-participant taste preferences)
 - Build profiles per participant (quantitative analysis from verbal feedback)
 
-**Real Example**:
+**Hypothetical Example** (illustrative numbers, not measured):
 - 30-minute experiment with 3600 words
 - 1080 words occur in multi-speaker segments (30%)
 - Sentence-level: 464 words mislabeled (43% error rate)
@@ -259,12 +259,12 @@ Teachers have meetings in tastelab (e.g., staff meetings, planning sessions, cur
 
 **Audio Enhancement**:
 - **Preprocessing Applied**: Audio is enhanced before processing to improve embedding quality:
-  - **Volume Normalization** (loudnorm): Normalizes audio to target loudness (I=-16 LUFS, TP=-1.5 dB, LRA=11) for consistent processing
   - **High-Pass Filter** (highpass=f=120): Removes low-frequency noise below 120 Hz (removes background rumble, HVAC noise, equipment vibrations)
   - **Low-Pass Filter** (lowpass=f=7000): Removes high-frequency noise above 7000 Hz (removes electrical interference, aliasing artifacts)
   - **Noise Reduction** (anlmdn=s=0.0002): Adaptive non-local means denoising (reduces background noise while preserving speech)
-  - **Dynamic Range Normalization** (dynaudnorm=g=5:s=0.9): Normalizes dynamic range (reduces volume variations within recording)
-  - **Volume Boost** (volume=1.4): Increases volume by 40% for quieter recordings (ensures sufficient signal level)
+  - **Volume Boost** (volume=1.5): Increases volume by 50% for quieter recordings (ensures sufficient signal level)
+  - **Dynamic Range Normalization** (dynaudnorm=g=5:s=0.95): Normalizes dynamic range (reduces volume variations within recording)
+  - Note: the code also contains a two-pass loudnorm variant (I=-16 LUFS, TP=-1.5 dB, LRA=11), but its analysis step currently fails, so the chain above is what actually runs
 - **Potential Benefits**:
   - **Improved Embedding Quality**: Cleaner audio produces more consistent embeddings (reduces noise-induced variance in 512-dimensional embeddings)
   - **Better Speaker Separation**: Normalized volume enables better pitch/formant extraction (quiet speakers more detectable, reduces volume-based bias)
@@ -274,7 +274,7 @@ Teachers have meetings in tastelab (e.g., staff meetings, planning sessions, cur
   - **Processing Time**: Audio enhancement adds ~5-10 seconds processing time per audio file (FFmpeg processing overhead)
   - **Potential Artifacts**: Aggressive noise reduction may introduce artifacts (over-filtering can distort voice characteristics: pitch shifts, formant distortion, spectral artifacts)
   - **Frequency Loss**: High-pass (120 Hz) and low-pass (7000 Hz) filters remove frequency content outside speech range (may remove low-frequency voice characteristics below 120 Hz or high-frequency harmonics above 7000 Hz that could aid speaker discrimination)
-  - **Volume Distortion**: Volume boost (1.4x) may cause clipping in already loud recordings (if input is already at maximum volume, boost causes distortion and affects embedding quality)
+  - **Volume Distortion**: Volume boost (1.5x) may cause clipping in already loud recordings (if input is already at maximum volume, boost causes distortion and affects embedding quality)
   - **Filter Dependency**: Enhancement effectiveness depends on audio quality (poor quality input may not benefit from enhancement, high quality input may not need enhancement)
 
 ### How Speaker Embeddings Work
@@ -312,7 +312,7 @@ Teachers have meetings in tastelab (e.g., staff meetings, planning sessions, cur
 - Speaker Discrimination: Each speaker has unique timbre (combination of spectral and prosodic features)
 
 **Embedding Extraction Process**:
-- Input: Audio chunk (WAV format, 16kHz mono, typically 0.5-1.5 seconds per word)
+- Input: Audio chunk (WAV format, 16kHz mono, typically 1.1-2.0 seconds per word: word + 0.5s padding on each side)
 - Processing: 
   1. Audio waveform → Spectrogram (time-frequency representation)
   2. Spectrogram → Convolutional layers (extract local patterns)
@@ -374,30 +374,7 @@ python transcribe_files.py --speakers 5 tastelab_meeting_2025_01_15.wav
       "end": 2.5,
       "text": "This tastes bitter",
       "speaker": "SPEAKER_02",
-      "speaker_conf": 0.364,
-      "words": [
-        {
-          "word": "This",
-          "start": 0.0,
-          "end": 0.2,
-          "speaker": "SPEAKER_02",
-          "speaker_conf": 0.340
-        },
-        {
-          "word": "tastes",
-          "start": 0.3,
-          "end": 0.7,
-          "speaker": "SPEAKER_02",
-          "speaker_conf": 0.372
-        },
-        {
-          "word": "bitter",
-          "start": 0.8,
-          "end": 1.1,
-          "speaker": "SPEAKER_02",
-          "speaker_conf": 0.348
-        }
-      ]
+      "speaker_conf": 0.364
     }
   ]
 }
@@ -405,14 +382,14 @@ python transcribe_files.py --speakers 5 tastelab_meeting_2025_01_15.wav
 
 **TXT Transcript** (readable format):
 ```
-[00:00.000 - 00:02.500] SPEAKER_02: This tastes bitter
+[00:00:00.000] [SPEAKER_02 0.36] This tastes bitter
 ```
 
 **SRT Subtitle** (for video overlay):
 ```
 1
 00:00:00,000 --> 00:00:02,500
-SPEAKER_02: This tastes bitter
+[SPEAKER_02 0.36] This tastes bitter
 ```
 
 ### Speaker Labels
@@ -487,7 +464,7 @@ Combine visual data (emotions, facial expressions from 6 IP cameras) with audio 
 ### Step 3: Results
 
 1. Transcript files generated in `transcripts/` directory:
-   - JSON: Detailed format with word-level labels, timestamps, confidence scores
+   - JSON: Segments with speaker labels, timestamps, confidence scores
    - TXT: Readable text format
    - SRT: Subtitle format for video overlay
    - VTT: Web subtitle format
@@ -577,9 +554,6 @@ Combine visual data (emotions, facial expressions from 6 IP cameras) with audio 
 - K-means clustering on normalized embeddings groups words into speaker clusters
 - Fixed speaker count (specified beforehand) ensures reliable clustering (~90-95% accuracy)
 
-**Waarom GPU niet kan voor chunking/splitting gedeelte:**
-GPU vereist batch processing met uniforme chunklengte (padding), terwijl jouw pipeline sequentieel individuele variabele chunks verwerkt. Deze verschillende chunking-methodologie (uniforme vs variabele padding) produceert andere audio-representaties. Als chunking op CPU draait met individuele chunks en embedding-extractie op GPU met batches, krijg je inconsistente output omdat de segmentatie-methodologie fundamenteel verschilt.
-
 **Business Value**:
 - **Quantitative**: 383 more words correctly labeled per 30-minute experiment (83% improvement)
 - **Qualitative**: Enables accurate per-participant analysis (individual taste preferences, meeting contributions)
@@ -619,10 +593,10 @@ GPU vereist batch processing met uniforme chunklengte (padding), terwijl jouw pi
 **Required Resources**:
 - **Audio Equipment**: Focusrite Scarlett 2i2 3rd Gen audio interface (donated by Jeremy van Gorp) + XLR microphone
 - **Software**: 
-  - NVIDIA NeMo Toolkit (ASR transcription, speaker embedding extraction)
+  - NVIDIA NeMo Toolkit (speaker embedding extraction; transcription uses Faster-Whisper)
   - Faster-Whisper (word-level timestamp extraction)
   - scikit-learn (K-means clustering)
-  - Python 3.8-3.11 (programming environment)
+  - Python 3.10 (tested) or 3.11 (programming environment)
 - **Hardware**: 
   - CPU: ~2-4GB RAM required (current implementation)
   - GPU: ~4-8GB VRAM (future optimization, 32-128x speedup)

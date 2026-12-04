@@ -1,51 +1,46 @@
-# TasteLab Dashboard - CSS Documentation
+# TasteLab Dashboard: CSS
 
-This directory contains all stylesheets that power the tastelab dashboard application. The CSS is organized into a base stylesheet used across all pages and feature-specific stylesheets for individual components.
-
-## Directory Structure
+This folder holds the stylesheets of the dashboard. `base.css` contains the styles that every page uses, and each page has its own stylesheet on top of that.
 
 ```
 static/
 ├── css/
-│   ├── base.css                      # Core styles used across all pages
-│   ├── detection-tracking.css        # Participant tracking & heatmap features
-│   ├── doc.css                       # privacy policy & terms of service
-│   ├── experiments.css               # Experiment management & listings
-│   ├── help.css                      # FAQ & support documentation
-│   ├── home.css                      # Dashboard overview page
+│   ├── base.css                      # Styles used on every page
+│   ├── detection-tracking.css        # Participant tracking and heatmap
+│   ├── doc.css                       # Privacy policy and terms of service
+│   ├── experiments.css               # Experiment overview and the add-experiment form
+│   ├── help.css                      # Help page
+│   ├── home.css                      # Home page
 │   ├── manual-annotation.css         # Manual labeling interface
-│   ├── profile.css                   # User profile settings
-│   ├── sign-up.css                   # Authentication pages
-│   ├── single-experiment.css         # Detailed experiment view
-│   └── speech-to-text.css            # NLP transcription & analysis
-└── images/                           # Icons, logos, visual assets
+│   ├── profile.css                   # Profile page
+│   ├── sign-up.css                   # Login and sign-up pages
+│   ├── single-experiment.css         # Experiment detail page
+│   └── speech-to-text.css            # Speech-to-text page
+└── images/                           # Logo and error page images
 ```
 
-## Base CSS - Global Styles
+## base.css
 
-**File:** `base.css`
+`base.css` covers:
 
-The base stylesheet provides foundational styles used across all HTML pages and includes:
+- typography: headings (h1 to h3), text hierarchy and font weights
+- page layout: container, grid, sidebar and main content area
+- sidebar navigation with active and hover states
+- header and hero sections with a gradient background
+- overview cards and general cards with hover effects
+- the search bar, the navbar and dropdown menus
+- buttons (primary, secondary and other variants)
+- icon containers and images
+- loading spinners and overlays
+- empty states
+- the footer
+- utility classes such as highlight boxes
+- the spin and pulse animations
+- media queries for phones, tablets and larger screens
 
-- **Typography** - Headings (h1-h3), text hierarchy, and font weights
-- **Page Layout** - Container, grid system, sidebar, and main content areas
-- **Sidebar Navigation** - Navigation links, active states, and hover effects
-- **Header & Hero Sections** - Gradient headers with decorative backgrounds
-- **Overview Cards** - Dashboard card components with borders and shadows
-- **Search Bar** - Search input styling with icons and focus states
-- **Navbar** - Custom navigation bar styling
-- **Cards** - General card components with hover effects
-- **Dropdown Menus** - Custom dropdown styling
-- **Buttons** - Button variants (primary, secondary, etc.)
-- **Icons & Images** - Icon containers and image styling
-- **Loading & Overlay** - Loading spinners and overlay components
-- **Utilities** - Highlight boxes and helper classes
-- **Animations** - Spin and pulse keyframe animations
-- **Responsive Design** - Media queries for mobile, tablet, and desktop
+### Colour palette
 
-### Color Palette
-
-The dashboard uses a warm orange/brown color scheme:
+The dashboard uses warm orange and brown colours:
 
 ```css
 Primary Orange:     #ed8936
@@ -58,7 +53,7 @@ Text Light:         #a0aec0
 Background Light:   #f8f9fa
 ```
 
-For charts we use:
+The charts use these colours:
 
 ```css
 Coral Red:          #f56565
@@ -80,318 +75,175 @@ Magenta:            #c084fc
 Medium Purple:      #b794f6
 ```
 
+## Page stylesheets
 
-## Page-Specific CSS Files
+### doc.css
 
-### 1. **doc.css** (8 sections)
-Styles for privacy policy, terms of service, and documentation pages.
+Layout and typography for the privacy policy and the terms of service: section headers, lists and links.
 
-**Includes:**
-- Document layout and typography
-- Section headers and subheaders
-- Lists and bullet points
-- Link styling
+Used by: the privacy policy and terms of service pages.
 
-**Used by:** Privacy Policy, Terms of Service pages
+### home.css
 
-### 2. **home.css** (15 sections)
-Main dashboard overview page styling.
+The home page: cards with metrics, quick action buttons, overview statistics and the card grid.
 
-**Includes:**
-- Dashboard cards and metrics display
-- Quick action buttons
-- Overview statistics
-- Card layouts and grid systems
+Used by: the home page and the manual annotation pages.
 
-**Used by:** Dashboard homepage
+### detection-tracking.css
 
----
+The tracking page: the heatmap SVG, the timeline controls, the zone table, the participant indicators and the analysis status badges.
 
-### 3. **detection-tracking.css** (12 sections)
-Participant tracking, heatmaps, and detection analysis.
+Used by: the detection and tracking page.
 
-**Includes:**
-- Heatmap SVG styling
-- Timeline playback controls
-- Zone table formatting
-- Participant tracking indicators
-- Analysis status badges
+### experiments.css
 
-**Used by:** Tracking & Detection analytics page
+The experiment overview: experiment cards, tabs, search and filter controls, status badges, the archive and restore buttons, the form for a new experiment and the empty state.
 
----
-### 4. **experiments.css** (17 sections)
-Experiment management and listing pages.
+Used by: the experiment overview and the add-experiment page.
 
-**Includes:**
-- Experiment card layouts
-- Tab navigation styling
-- Search and filter controls
-- Experiment status badges
-- Archive/restore button states
-- Form inputs for experiment creation
-- Empty state messaging
+### manual-annotation.css
 
-**Used by:** Experiments, Create Experiment pages
+The labeling interface: summary boxes, job cards with progress bars, modals, the person selection grid, the image grid, loading states, toasts and the saving overlay.
 
----
+Used by: the manual annotation pages.
 
-### 5. **manual-annotation.css** (14 sections)
-Manual data labeling and annotation interface.
+### help.css
 
-**Includes:**
-- Summary statistics boxes
-- Job card layouts with progress bars
-- Annotation modals
-- Person selection grids
-- Image grid for labeling
-- Loading states and toasts
-- Saving overlay animations
+The help page: the topic cards, the FAQ accordion, note, alert and warning boxes, step lists, the legal cards and the contact button in the footer.
 
-**Used by:** Manual annotation/labeling page
+Used by: the help page.
 
----
+### profile.css
 
-### 6. **help.css** (10 sections)
-FAQ, help documentation, and support pages.
+The profile page: the header with avatar, the photo upload area, form fields, modals, the security notice and the stats cards.
 
-**Includes:**
-- Topic card grid
-- FAQ accordion styling
-- Content boxes (note, alert, warning)
-- Step-by-step lists
-- Legal section cards
-- Footer contact button
+Used by: the profile page and the add-experiment form.
 
-**Used by:** Help & Support documentation page
+### sign-up.css
 
----
+The login and sign-up pages: background patterns and gradients, the card with the form, password strength indicators, validation messages, the submit button with its loading state, the footer links and the success animation.
 
-### 7. **profile.css** (10 sections)
-User profile settings and preferences.
+Used by: the login and sign-up pages.
 
-**Includes:**
-- Profile header with avatar
-- File upload section with drag-and-drop
-- Form input styling
-- Modal dialogs
-- Security notice boxes
-- Stats cards grid
+### single-experiment.css
 
-**Used by:** User Profile page
+The experiment detail page: the back button, the header, metric cards, the two-column layout, panels, the heatmap, the timeline controls, the zone table, the transcript, emotion tags and the action buttons.
 
----
+Used by: the experiment detail page.
 
-### 8. **sign-up.css** (13 sections)
-Authentication and registration pages.
+### speech-to-text.css
 
-**Includes:**
-- Background patterns and gradients
-- Signup/login card styling
-- Form layout and inputs
-- Password strength indicators
-- Validation message styling
-- Submit button with loading state
-- Footer navigation links
-- Success message animations
+The speech-to-text page: the content grid, cards and column stacks, coloured icons, scrollable transcript areas with a custom scrollbar, action items, mixed-emotion moments, emotion tags, questions and transcript rows.
 
-**Used by:** Login, Signup pages
+Used by: the speech-to-text page.
 
----
+## How the files are organised
 
-### 9. **single-experiment.css** (15 sections)
-Detailed experiment view with multi-modal analytics.
+Every file is split into sections with a header like this:
 
-**Includes:**
-- Back navigation button
-- Header section styling
-- Metric card displays
-- Two-column comparison layout
-- Panel card containers
-- Heatmap wrapper
-- Timeline control styling
-- Zone table formatting
-- Transcription display
-- Emotion tags and sentiment indicators
-- Action panel buttons
-
-**Used by:** Single Experiment page
-
----
-
-### 10. **speech-to-text.css** (10 sections)
-Natural Language Processing analysis and transcription.
-
-**Includes:**
-- Content grid layout (sidebar + main)
-- Card and column stack styling
-- Color-themed icons
-- Scrollable transcript areas
-- Custom scrollbar styling
-- Action item formatting
-- Complex moment highlights
-- Emotion tags and badges
-- Question item styling
-- Transcript row formatting
-
-**Used by:** Speech-to-Text page
-
----
-
-## CSS Organization System
-
-All CSS files follow a consistent section-based organization system for easy navigation:
-
-### Header Format
 ```css
 /* ==================== Section Name ==================== */
 ```
 
-### Section Examples
-Each file is divided into logical sections such as:
-- Layout & Grid
-- Typography
-- Cards
-- Forms
-- Buttons
-- Colors/Themes
-- Animations
-- Responsive
+Typical sections are layout and grid, typography, cards, forms, buttons, colours, animations and responsive rules. The headers make it quick to find the styles you need.
 
-This organization makes it easy to:
-- Find specific styles quickly
-- Understand the purpose of each section
-- Maintain consistent structure across files
-- Onboard new developers
+## Design guidelines
 
-## Design System Guidelines
+Spacing:
+- `gap` values: `0.5rem`, `1rem`, `1.5rem`, `2rem`
+- padding: `0.75rem`, `1rem`, `1.5rem`, `2rem`
 
-### Spacing
-- Use consistent `gap` values: `0.5rem`, `1rem`, `1.5rem`, `2rem`
-- Padding follows the same scale: `0.75rem`, `1rem`, `1.5rem`, `2rem`
+Border radius:
+- small, `6px`: small components and tags
+- medium, `10px` or `12px`: form fields and buttons
+- large, `16px` or `20px`: cards and main containers
 
-### Border Radius
-- Small: `6px` - small components, tags
-- Medium: `10px`, `12px` - form inputs, buttons
-- Large: `16px`, `20px` - cards, main containers
+Box shadows:
+- light: `0 2px 8px rgba(0, 0, 0, 0.05)`
+- medium: `0 4px 12px rgba(0, 0, 0, 0.08)`
+- heavy: `0 10px 30px rgba(0, 0, 0, 0.12)`
 
-### Box Shadows
-- Light: `0 2px 8px rgba(0, 0, 0, 0.05)`
-- Medium: `0 4px 12px rgba(0, 0, 0, 0.08)`
-- Heavy: `0 10px 30px rgba(0, 0, 0, 0.12)`
+Transitions:
+- standard: `all 0.3s ease`
+- quick: `all 0.2s ease`
+- smooth: `all 0.5s ease`
 
-### Transitions
-- Standard: `all 0.3s ease`
-- Quick: `all 0.2s ease`
-- Smooth: `all 0.5s ease`
+## Good practice
 
-## Best Practices
+1. Load `base.css` first and put page-specific overrides in the page stylesheet:
+   ```html
+   <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+   <link rel="stylesheet" href="{{ url_for('static', filename='css/experiments.css') }}">
+   ```
+2. Put new styles in the right section, or start a new section with the standard header.
+3. Use the colours from the palette above.
+4. Add rules for the breakpoints the files use: `max-width: 768px` for phones, `max-width: 992px` and `max-width: 1024px` for tablets, and `max-width: 1200px` for smaller laptops.
+5. Use clear class names and section headers instead of many inline comments.
+6. Keep related styles, such as button variants, in one section.
 
-### 1. **Use Base CSS for Shared Styles**
-Always apply shared styles from `base.css` before adding page-specific overrides.
+## Getting started
 
-```html
-<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/experiments.css') }}">
-```
+If you are new to the code, read `base.css` first, then the stylesheet of the page you are working on. Use the section headers to find your way and follow the patterns that are already there.
 
-### 2. **Follow Section Organization**
-When adding new styles, place them in the appropriate section or create a new one with the standard header format.
+To add styles:
 
-### 3. **Color Consistency**
-Use the defined color palette for all colors to maintain visual consistency across the application.
+1. Decide whether the style is global (`base.css`) or belongs to one page.
+2. Find the right section or create one.
+3. Follow the existing naming and formatting.
+4. Update this README when you add a file or a large section.
 
-### 4. **Responsive Design**
-Always include mobile and tablet breakpoints:
-- Mobile: `max-width: 768px`
-- Tablet: `max-width: 992px`, `max-width: 1024px`
-- Desktop: `min-width: 1200px`
+## Common selectors
 
-### 5. **Avoid Redundant Comments**
-Use semantic class names and section headers instead of inline comments. The file organization is self-documenting.
+Cards:
+- `.card`: general card with a shadow
+- `.overview-card`: overview card on the home page
+- `.experiment-card`: card in the experiment overview
 
-### 6. **Group Related Styles**
-Keep related styles (like button variants) in the same section rather than scattered throughout the file.
+Buttons:
+- `.btn-primary`: main action
+- `.btn-secondary`: secondary action
+- `.btn-action`: action button variant
+- `.btn-feature`: call to action for a feature
 
+Layout:
+- `.container`: main content wrapper
+- `.header-section`: header area at the top
+- `.content-grid`: grid container
+- `.column-stack`: vertical stack
 
-## Getting Started
-
-### For New Developers
-
-1. **Start with `base.css`** to understand the foundational styling
-2. **Review the page-specific CSS** for features you're working on
-3. **Use the section headers** to navigate and find relevant styles
-4. **Follow the existing patterns** for consistency
-
-### Adding New Styles
-
-1. Determine if the style is global (base.css) or page-specific
-2. Find the appropriate section or create one
-3. Follow the existing naming conventions and formatting
-4. Update this README if adding new files or major sections
-
-## HTML Integration
-
-Include CSS files in your HTML templates in this order:
-
-```html
-<!-- Global Styles -->
-<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
-
-<!-- Page-Specific Styles -->
-<link rel="stylesheet" href="{{ url_for('static', filename='css/experiments.css') }}">
-```
-
-## Common Selectors
-
-### Card Components
-- `.card` - General card with shadow
-- `.overview-card` - Dashboard overview card of all experiments
-- `.experiment-card` - Experiment listing card
-
-### Buttons
-- `.btn-primary` - Primary action button
-- `.btn-secondary` - Secondary action button
-- `.btn-action` - Action button variant
-- `.btn-feature` - Feature call-to-action
-
-### Layout
-- `.container` - Main content wrapper
-- `.header-section` - Top header area
-- `.content-grid` - Grid layout container
-- `.column-stack` - Vertical stack layout
-
-### Status/Badge
-- `.status-badge` - Status indicator
-- `.card-badge` - Card badge
-- `.emotion-tag` - Sentiment/emotion tag
-- `.analysis-status-badge` - Analysis status badge
+Status and badges:
+- `.status-badge`: status indicator
+- `.card-badge`: badge on a card
+- `.emotion-tag`: emotion tag
+- `.analysis-status-badge`: analysis status
 
 ## Troubleshooting
 
-### Styles Not Applying
-1. Check CSS file is linked in HTML
-2. Verify correct file name (case-sensitive on Linux/Mac)
-3. Clear browser cache (Ctrl+Shift+Delete)
-4. Check browser DevTools for specificity conflicts
+If styles don't apply:
+1. Check that the CSS file is linked in the template.
+2. Check the file name; it is case-sensitive on Linux and macOS.
+3. Clear the browser cache (Ctrl+Shift+Delete).
+4. Look for specificity conflicts in the browser DevTools.
 
-### Responsive Issues
-1. Add appropriate media query breakpoints
-2. Test on actual devices or use browser DevTools
-3. Check for fixed widths vs flexible layouts
+If the layout breaks on small screens:
+1. Add the right media query breakpoints.
+2. Test on real devices or in the DevTools device view.
+3. Look for fixed widths that should be flexible.
 
-### Color Not Matching
-1. Verify hex code from color palette
-2. Check for opacity/transparency values
-3. Ensure correct state (normal, hover, active)
+If a colour looks wrong:
+1. Compare the hex code with the palette.
+2. Check opacity and transparency values.
+3. Check the state (normal, hover, active).
 
 ## Resources
 
-- **Color Palette:** See "Base CSS - Global Styles" section above
-- **Spacing Scale:** Documented in "Design System Guidelines"
-- **Icons:** FontAwesome (check `images/` folder)
-- **Fonts:** System fonts (see Typography in base.css)
+- Colour palette: see [base.css](#basecss) above.
+- Spacing scale: see [Design guidelines](#design-guidelines).
+- Icons: Font Awesome, loaded from the cdnjs CDN in `base.html`.
+- Fonts: system fonts (see the typography section in `base.css`).
+
 ---
 
-**Last Updated:** January 2026  
-**Maintained by:** Ayumi K.
+Last updated: December 2026
+
+Developed by: Ayumi K.

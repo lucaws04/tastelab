@@ -6,7 +6,7 @@ REM This script installs PyTorch and TorchAudio with proper dependencies
 REM Required for NVIDIA NeMo speaker diarization (Titanet model)
 REM
 REM Prerequisites:
-REM   - Python 3.8-3.11 installed
+REM   - Python 3.10 (tested) or 3.11 installed
 REM   - Visual C++ Redistributables installed (see INSTALL_WINDOWS.md)
 REM   - Virtual environment activated (if using one)
 REM ============================================================================
@@ -24,7 +24,7 @@ REM Check if Python is available
 python --version >nul 2>&1
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Python is not installed or not in PATH
-    echo [INFO] Please install Python 3.8-3.11 from https://www.python.org/downloads/
+    echo [INFO] Please install Python 3.10 or 3.11 from https://www.python.org/downloads/
     echo [INFO] Make sure to check "Add Python to PATH" during installation
     pause
     exit /b 1
@@ -83,10 +83,10 @@ if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Installation failed!
     echo [INFO] This could be due to:
     echo   - Network connectivity issues
-    echo   - Incompatible Python version (try Python 3.8-3.11)
+    echo   - Incompatible Python version - try Python 3.10 or 3.11
     echo   - Missing Visual C++ Redistributables
     echo.
-    echo [INFO] Try installing CPU-only version instead (option 2)
+    echo [INFO] Try installing CPU-only version instead ^(option 2^)
     pause
     exit /b 1
 )
@@ -119,7 +119,7 @@ if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Installation failed!
     echo [INFO] This could be due to:
     echo   - Network connectivity issues
-    echo   - Incompatible Python version (try Python 3.8-3.11)
+    echo   - Incompatible Python version - try Python 3.10 or 3.11
     echo   - Missing Visual C++ Redistributables
     echo.
     pause
@@ -145,10 +145,10 @@ if %ERRORLEVEL% NEQ 0 (
     echo.
     echo   2. Check Python version compatibility:
     echo      python --version
-    echo      Should be Python 3.8-3.11
+    echo      Should be Python 3.10 or 3.11
     echo.
-    echo   3. Verify you're in the correct virtual environment (if using one):
-    echo      Check that (.venv) appears in your prompt
+    echo   3. Verify you're in the correct virtual environment ^(if using one^):
+    echo      Check that ^(.venv^) appears in your prompt
     echo.
     echo   4. Try reinstalling with different options:
     echo      pip uninstall torch torchaudio -y
@@ -171,7 +171,7 @@ if %ERRORLEVEL% EQU 0 (
     echo [INFO] CUDA is available - GPU acceleration enabled
     python -c "import torch; print('[INFO] CUDA device:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'N/A')"
 ) else (
-    echo [INFO] CUDA is not available - Using CPU mode (slower but functional)
+    echo [INFO] CUDA is not available - Using CPU mode ^(slower but functional^)
     echo [INFO] If you have an NVIDIA GPU, ensure CUDA drivers are installed
 )
 
@@ -181,7 +181,7 @@ echo Next Steps
 echo ============================================================================
 echo [INFO] To complete Whisper School 2.0 installation:
 echo   1. Install NVIDIA NeMo toolkit:
-echo      pip install nemo_toolkit[all]^>=1.20.0
+echo      pip install "nemo_toolkit[asr]>=1.20.0"
 echo.
 echo   2. Install remaining dependencies:
 echo      pip install -r requirements.txt
@@ -199,10 +199,11 @@ if /i "%INSTALL_NEMO%"=="y" (
     echo ============================================================================
     echo Installing NVIDIA NeMo Toolkit
     echo ============================================================================
-    echo [INFO] This will install NeMo with all collections (ASR, speaker models, etc.)
+    echo [INFO] This will install the NeMo ASR collection, which provides the TitaNet speaker embeddings
+    echo [INFO] Speech recognition itself uses Faster-Whisper, installed from requirements.txt
     echo [INFO] This may take 10-20 minutes depending on your internet connection...
     echo.
-    pip install nemo_toolkit[all]>=1.20.0
+    pip install "nemo_toolkit[asr]>=1.20.0"
     if %ERRORLEVEL% EQU 0 (
         echo.
         echo [SUCCESS] NeMo toolkit installed successfully
@@ -221,7 +222,7 @@ if /i "%INSTALL_NEMO%"=="y" (
     ) else (
         echo.
         echo [ERROR] NeMo installation failed
-        echo [INFO] You can install it manually later with: pip install nemo_toolkit[all]^>=1.20.0
+        echo [INFO] You can install it manually later with: pip install "nemo_toolkit[asr]>=1.20.0"
         echo [INFO] See INSTALL_WINDOWS.md for troubleshooting
     )
 )
@@ -233,7 +234,7 @@ echo ===========================================================================
 python -c "import torch; import torchaudio; print('[OK] PyTorch:', torch.__version__); print('[OK] TorchAudio:', torchaudio.__version__); print('[OK] CUDA available:', torch.cuda.is_available())" 2>nul
 python -c "import nemo; print('[OK] NeMo: Installed')" 2>nul
 if %ERRORLEVEL% NEQ 0 (
-    echo [INFO] NeMo: Not installed (run: pip install nemo_toolkit[all]^>=1.20.0)
+    echo [INFO] NeMo: Not installed - run: pip install "nemo_toolkit[asr]>=1.20.0"
 )
 
 echo.

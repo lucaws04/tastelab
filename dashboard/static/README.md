@@ -1,35 +1,28 @@
-# TasteLab Dashboard - Static Directory
+# TasteLab Dashboard: static files
 
-This directory contains all static assets for the TasteLab Dashboard, including stylesheets and images. Static files are served directly by Flask and cached by the browser.
-
-## Directory Structure
+This folder holds the stylesheets and images of the dashboard. Flask serves these files directly and the browser caches them.
 
 ```
 static/
 ├── css/          # Stylesheets (11 files)
-└── images/       # Images and visual assets (3 files)
+└── images/       # Images (3 files)
 ```
 
-## Subdirectories
+## css/
 
-### `css/`
-Contains organized stylesheets for the application:
-- **base.css** - Global styles used across all pages
-- **Page-specific CSS** - Dedicated styles for each feature
+`base.css` has the global styles that every page uses. Each page also has its own stylesheet. [`css/README.md`](css/README.md) describes them all.
 
-**See:** [`css/README.md`](css/README.md) for detailed documentation
+## images/
 
-### `images/`
-Stores application visual assets:
-- **buas.gif** - BUas logo (navigation bar and favicon)
-- **404.jpg** - 404 error page
-- **500.jpg** - 500 error page
+- `buas.gif`: the BUas logo in the navigation bar and the browser tab
+- `404.jpg`: the image on the 404 page
+- `500.jpg`: the image on the 500 page
 
-**See:** [`images/README.md`](images/README.md) for detailed documentation
+[`images/README.md`](images/README.md) has the details.
 
-## Using Static Files in Templates
+## Using static files in templates
 
-Use Flask's `url_for()` function to generate URLs:
+Generate the URLs with Flask's `url_for()`:
 
 ```jinja
 <!-- CSS -->
@@ -40,27 +33,27 @@ Use Flask's `url_for()` function to generate URLs:
 <img src="{{ url_for('static', filename='images/buas.gif') }}" alt="Logo">
 ```
 
-## Naming Conventions
+## Naming
 
-- **CSS files:** `kebab-case.css` (e.g., `single-experiment.css`, `speech-to-text.css`)
-- **Images:** `lowercase-with-hyphens` (e.g., `buas.gif`, `404.jpg`, `500.jpg`)
+- CSS files use kebab-case, for example `single-experiment.css` or `speech-to-text.css`.
+- Image names are lowercase with hyphens, for example `buas.gif`, `404.jpg` and `500.jpg`.
 
-## Adding New Assets
+## Adding files
 
-1. Place in appropriate subdirectory (`css/` or `images/`)
-2. Follow naming conventions
-3. Optimize before adding (compress images, minify CSS)
-4. Update relevant README file
-5. Link in Flask templates using `url_for()`
+1. Put the file in `css/` or `images/`.
+2. Follow the naming rules above.
+3. Compress images and keep CSS small before you add them.
+4. Update the README in that folder.
+5. Link the file in the templates with `url_for()`.
 
 ## Security
 
-- Never store sensitive data (credentials, API keys) in static files
-- Validate and sanitize any user uploads
-- Use HTTPS in production
+- Never put credentials or API keys in static files.
+- Validate and clean any file that users upload.
+- Use HTTPS in production.
 
 ---
 
-**Last Updated:** December 2026
+Last updated: December 2026
 
-**Maintained by:** Ayumi K.
+Developed by: Ayumi K.

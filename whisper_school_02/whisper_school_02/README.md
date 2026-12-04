@@ -2,7 +2,7 @@
 
 **Problem Statement**: Standard speaker diarization assigns one speaker label per segment (2-5 second segments). When multiple speakers speak within a single segment, only the dominant speaker is assigned. This results in speaker mislabeling for words spoken by non-dominant speakers within that segment.
 
-**Solution**: This implementation performs speaker diarization at word-level granularity. Each word receives an individual speaker label based on a 512-dimensional embedding extracted from its audio chunk (word + 0.4s padding). K-means clustering (n_init=100, max_iter=1000, tol=1e-6) groups word embeddings into speaker clusters. When the number of speakers is known and specified, the system assigns speaker labels with confidence scores calculated via softmax of negative distances to cluster centers.
+**Solution**: This implementation performs speaker diarization at word-level granularity. Each word receives an individual speaker label based on a 512-dimensional embedding extracted from its audio chunk (word + 0.5s padding). K-means clustering (n_init=200, max_iter=1000, tol=1e-6) groups word embeddings into speaker clusters. When the number of speakers is known and specified, the system assigns speaker labels with confidence scores calculated via softmax of negative distances to cluster centers.
 
 A transcription pipeline that assigns speaker labels to individual words instead of sentence-level segments. Uses Faster-Whisper for transcription with word-level timestamps and NeMo Titanet (EncDecSpeakerLabelModel) for speaker embedding extraction.
 
@@ -13,7 +13,7 @@ Developed by Jeremy van Gorp
 ## Installation (Starting from Python Only)
 
 ### Prerequisites
-- **Python 3.8-3.11** (tested with Python 3.10)
+- **Python 3.10 (tested) or 3.11**
 - **Windows/Linux/Mac** with command line access
 - **Internet connection** for downloading dependencies and models
 - **Minimum 8GB RAM** (16GB+ recommended)
@@ -21,8 +21,8 @@ Developed by Jeremy van Gorp
 
 ### Step 1: Create Virtual Environment
 ```bash
-# Navigate to project directory
-cd whisper_school_02
+# Navigate to project directory (from the repository root)
+cd whisper_school_02/whisper_school_02
 
 # Create virtual environment
 python -m venv .venv
@@ -90,9 +90,9 @@ If all commands succeed, installation is complete. Models will be downloaded aut
 ### Basic Workflow
 
 **1. Prepare Audio/Video File**
-- Place file in `uploads/` folder (create folder if it doesn't exist)
+- Place file in `uploads/` folder next to the scripts (create folder if it doesn't exist; `transcribe_and_summarize.py` only looks there, `transcribe_files.py` accepts any path)
 - Supported formats: `.mp4`, `.mp3`, `.wav`, `.m4a`, `.mov`, `.mkv`, `.webm`
-- Also supports YouTube URLs
+- Also supports YouTube URLs (not in `transcribe_and_summarize.py`)
 
 **2. Run Transcription**
 ```bash
@@ -101,8 +101,8 @@ python transcribe_files.py
 
 **3. Interactive Setup**
 - Enter file path or YouTube URL when prompted
-- Enter number of speakers (e.g., `3` for 3 speakers) or press Enter for no diarization (single speaker)
-- Wait for processing (30-120 minutes CPU, ~1 minute GPU for 60-minute audio)
+- Enter number of speakers (e.g., `3` for 3 speakers, `1` for a single speaker). Pressing Enter without a number does not skip diarization: it auto-detects the speaker count, always at least 2 speakers
+- Wait for processing (30-120 minutes for 60-minute audio; transcription and diarization run on CPU)
 
 **4. Results**
 Output files are saved in `transcripts/` folder:
@@ -138,17 +138,20 @@ python transcribe_files.py --speakers 3 uploads/meeting.mp4
 python transcribe_files.py --speakers 2 https://www.youtube.com/watch?v=VIDEO_ID
 ```
 
-#### Example 3: No Speaker Diarization (Single Speaker)
+#### Example 3: Single Speaker
 ```bash
-python transcribe_files.py uploads/lecture.mp3
-# Press Enter when asked for speaker count (skips diarization)
+python transcribe_files.py --speakers 1 uploads/lecture.mp3
+# Every word gets SPEAKER_00. Pressing Enter at the speaker prompt would auto-detect 2 or more speakers instead.
 ```
 
 #### Example 4: Complete Pipeline (Transcribe + Summarize)
 ```bash
 # Option 1: Combined script (recommended)
 python transcribe_and_summarize.py
-# Follow interactive prompts
+# Follow interactive prompts: pick a file from the uploads/ folder next to the script
+# (the script exits if that folder has no audio/video files), then the language
+# (English, Dutch, Dutch + English, auto-detect) and the number of speakers.
+# Option [0] takes a local file path; it does not download YouTube URLs.
 
 # Option 2: Separate steps
 python transcribe_files.py --speakers 3 uploads/meeting.mp4
@@ -166,11 +169,7 @@ python summarize_transcript.py
       "end": 2.5,
       "text": "Hello, this is a test.",
       "speaker": "SPEAKER_00",
-      "speaker_conf": 0.364,
-      "words": [
-        {"text": "Hello,", "start": 0.0, "end": 0.5, "speaker": "SPEAKER_00", "speaker_conf": 0.340},
-        ...
-      ]
+      "speaker_conf": 0.364
     }
   ]
 }
@@ -184,6 +183,11 @@ python summarize_transcript.py
 
 **CSV Format (`manual_check/*.csv`):**
 ```csv
+# Copyright (c) 2026 Jeremy van Gorp
+# Licensed under the MIT License. See LICENSE for details.
+#
+# Manual check CSV - Columns: sentence, speaker, timestamp, confidence
+#
 sentence,speaker,timestamp,confidence
 "Hello, this is a test.",SPEAKER_00,00:00:00.000,0.364
 "How are you doing?",SPEAKER_01,00:00:02.500,0.355
@@ -197,8 +201,8 @@ See "Understanding Output Files" in the "How to Use" section above for more deta
 
 **Speaker Count (K):**
 - **Always specify exact speaker count** for accurate results (e.g., `--speakers 3`)
-- Auto-detection is not accurate (~70% accuracy) - reserved for future development
-- Error rate: ~20% with 3 speakers, increases with more speakers (4+ speakers may have 25-30% error rate)
+- Auto-detection is not accurate - reserved for future development
+- Error rate: no formal evaluation (DER/WER) was run; rough estimate ~20% with 3 speakers, increasing with more speakers
 
 **Speaker Confidence Scores:**
 - **Expected behavior**: Confidence scores decrease as number of speakers (K) increases
@@ -213,7 +217,7 @@ See "Understanding Output Files" in the "How to Use" section above for more deta
 
 **Processing Time:**
 - CPU: ~30-120 minutes for 60-minute audio
-- GPU: ~1 minute for 60-minute audio (when GPU support is enabled)
+- GPU: not used yet; transcription (Faster-Whisper large-v3, int8) and diarization (Titanet) run on CPU. ~1 minute for 60-minute audio is the target for a future batched GPU implementation
 
 **Audio Quality:**
 - Clear audio with minimal background noise produces best results
@@ -248,12 +252,12 @@ Standard diarization assigns the entire segment to Speaker A (dominant), resulti
 
 **Implementation**:
 - Audio segmentation: Per-word chunks (word boundaries from Faster-Whisper)
-- Audio chunk: Word + 0.4s padding before/after (extracted to temporary WAV file)
+- Audio chunk: Word + 0.5s padding before/after (extracted to temporary WAV file)
 - Embedding: 512-dimensional vector per word chunk (Titanet model)
 - Clustering: K-means (fixed K when speaker count known)
 - Speaker assignment: Per-word based on nearest cluster center
 
-**Result**: Each word receives its own speaker label during processing, eliminating the multi-speaker segment mislabeling problem. Words are then grouped into sentences/segments in the final output for readability, but each word retains its individual speaker label.
+**Result**: Each word receives its own speaker label during processing, eliminating the multi-speaker segment mislabeling problem. Words are then grouped into sentences/segments in the final output for readability; a new segment starts whenever the word-level speaker changes (the output files store one speaker label per segment).
 
 ---
 
@@ -276,12 +280,12 @@ Standard diarization assigns the entire segment to Speaker A (dominant), resulti
    - **Pros**: Model compatibility (matches Titanet training format), faster processing (lower sample rate), memory efficient (mono uses half the memory of stereo), consistent results, lossless quality.
    - **Cons**: Frequency loss (16kHz captures up to 8kHz, high-frequency harmonics above 8kHz are lost), spatial information loss (mono removes stereo/left-right channel differences), conversion adds ~1-2 seconds per file.
   2. **Audio Enhancement**: Apply preprocessing filters to improve embedding quality:
-     - **Volume Normalization** (loudnorm): Normalizes audio to target loudness (I=-16 LUFS, TP=-1.5 dB, LRA=11)
      - **High-Pass Filter** (highpass=f=120): Removes low-frequency noise below 120 Hz (removes background rumble, HVAC noise)
      - **Low-Pass Filter** (lowpass=f=7000): Removes high-frequency noise above 7000 Hz (removes electrical interference, aliasing artifacts)
      - **Noise Reduction** (anlmdn=s=0.0002): Adaptive non-local means denoising (reduces background noise while preserving speech)
-     - **Dynamic Range Normalization** (dynaudnorm=g=5:s=0.9): Normalizes dynamic range (reduces volume variations)
-     - **Volume Boost** (volume=1.4): Increases volume by 40% for quieter recordings
+     - **Volume Boost** (volume=1.5): Increases volume by 50% for quieter recordings
+     - **Dynamic Range Normalization** (dynaudnorm=g=5:s=0.95): Normalizes dynamic range (reduces volume variations)
+     - Note: `enhance_audio()` also contains a two-pass loudnorm variant (I=-16 LUFS, TP=-1.5 dB, LRA=11), but its analysis call currently raises an error, so the chain above is what actually runs
 - **Benefits of Audio Enhancement**:
   - **Improved Embedding Quality**: Cleaner audio produces more consistent embeddings (reduces noise-induced variance)
   - **Better Speaker Separation**: Normalized volume enables better pitch/formant extraction (quiet speakers more detectable)
@@ -291,11 +295,11 @@ Standard diarization assigns the entire segment to Speaker A (dominant), resulti
   - **Processing Time**: Audio enhancement adds ~5-10 seconds per audio file (FFmpeg processing time)
   - **Potential Artifacts**: Aggressive noise reduction may introduce artifacts (over-filtering can distort voice characteristics)
   - **Frequency Loss**: High-pass (120 Hz) and low-pass (7000 Hz) filters remove frequency content outside speech range (may remove low-frequency voice characteristics or high-frequency harmonics)
-  - **Volume Distortion**: Volume boost (1.4x) may cause clipping in already loud recordings (if input is already at maximum volume)
+  - **Volume Distortion**: Volume boost (1.5x) may cause clipping in already loud recordings (if input is already at maximum volume)
 - **Output**: Enhanced 16kHz mono WAV file
 
 #### Step 2.5: Audio Slicing and Chunking (Long Audio Files)
-- **Purpose**: For long audio files (>30 seconds), the system uses Voice Activity Detection (VAD) to split audio into natural speech segments before processing
+- **Purpose**: For all audio files (short files too), the system uses Voice Activity Detection (VAD) to split audio into natural speech segments before processing
 - **VAD-Based Segmentation**:
   - **Method**: FFmpeg `silencedetect` filter detects natural pauses in speech
   - **Parameters**: 
@@ -353,12 +357,12 @@ Standard diarization assigns the entire segment to Speaker A (dominant), resulti
 #### Step 3: Audio Chunk Extraction (Per-Word Embedding)
 - **Input**: Enhanced WAV file path, word timestamps (after deduplication)
 - **Processing**: For each word, extract audio chunk:
-  - Start: `word_start - 0.4s` (padding)
-  - End: `word_end + 0.4s` (padding)
-  - Minimum chunk duration: ~0.5s (word + 0.8s total padding)
+  - Start: `word_start - 0.5s` (padding)
+  - End: `word_end + 0.5s` (padding)
+  - Minimum chunk duration: ~1.0s (word + 1.0s total padding)
 - **Output**: Temporary WAV files (`word_00001.wav`, `word_00002.wav`, ...)
 - **Total chunks**: One per word (e.g., 289 words → 289 audio chunks)
-- **Note**: This is separate from VAD-based chunking (Step 2.5). VAD chunking is for long audio files to extract word timestamps. This step extracts per-word audio chunks for speaker embedding extraction.
+- **Note**: This is separate from VAD-based chunking (Step 2.5). VAD chunking is used to extract word timestamps. This step extracts per-word audio chunks for speaker embedding extraction.
 
 #### Step 4: Speaker Embedding Extraction
 - **Model**: NVIDIA NeMo EncDecSpeakerLabelModel (Titanet)
@@ -372,7 +376,7 @@ Standard diarization assigns the entire segment to Speaker A (dominant), resulti
     - **Robustness**: Pre-trained on large speaker datasets, generalizes well to new speakers
   - **Why We Use This Model**: Titanet is the industry-standard model for speaker diarization tasks. It provides the best balance between accuracy and computational efficiency for word-level speaker embedding extraction.
 - **Method**: `model.get_embedding(chunk_file_path)`
-- **Input**: Per-word audio chunk (WAV file, 16kHz mono, word + 0.4s padding)
+- **Input**: Per-word audio chunk (WAV file, 16kHz mono, word + 0.5s padding)
 - **Output per chunk**: 512-dimensional numpy array (float32)
 - **Processing**: Sequential (one chunk at a time to manage memory)
 - **Device**: CPU-only (see "CPU vs GPU" section for technical constraints)
@@ -393,13 +397,13 @@ Standard diarization assigns the entire segment to Speaker A (dominant), resulti
   - **Method**: Groups embeddings into K clusters (K = number of speakers) based on Euclidean distance in 512-dimensional embedding space
 - **Parameters**:
   - `n_clusters`: K (fixed when speaker count known, or auto-detected 2-6)
-  - `n_init`: 100 (number of initializations)
+  - `n_init`: 200 (number of initializations)
   - `max_iter`: 1000 (maximum iterations)
   - `tol`: 1e-6 (convergence tolerance)
   - `init`: 'k-means++' (initialization method)
   - `algorithm`: 'lloyd' (clustering algorithm)
-- **Random seeds**: [42, 123, 456, 789, 999] when fixed K specified
-- **Selection**: Best clustering by inertia (within-cluster sum of squares)
+- **Random seeds**: [42, 123, 456, 789, 999], tried in order when fixed K specified
+- **Selection**: The first seed whose clustering has exactly K clusters is used (normally seed 42); within that run, KMeans keeps the best of its 200 initializations by inertia (within-cluster sum of squares)
 - **Auto-detection**: Silhouette score optimization (tests K=2 to K=6, selects best score)
 
 #### Step 7: Speaker Label Assignment
@@ -445,13 +449,14 @@ As K increases, the probability mass is distributed across more clusters in the 
 
 **Real-World Example (K=3)**:
 
-For a 3-speaker test case (`qa_project_taste_lab`):
+For a 3-speaker test case (`qa_project_taste_lab`; the recording is not included in this repository for privacy reasons):
 - **Observed mean confidence**: μ = 0.364 (slightly above theoretical baseline of 0.333)
 - **Standard deviation**: σ = 0.058
 - **Range**: [0.304, 1.000]
 - **Interpretation**: 
   - Most segments (99.7%) have confidence <0.5, which is expected for K=3
-  - One segment achieves maximum confidence (1.000), indicating one word embedding is very close to a cluster center
+  - One segment has confidence 1.000. This is not a softmax result: with L2-normalized embeddings and K=3 the softmax confidence cannot exceed about 0.79 (all distances are at most 2). It is the fallback value `transcribe_long_wav()` assigns, together with SPEAKER_00, when a sentence cannot be matched to a segment
+  - The minimum (0.304) lies below 1/K because Viterbi smoothing relabels some words and lowers their confidence to max(0.3, 0.9 × old value)
   - Mean confidence (0.364) is 9.3% above theoretical baseline, indicating appropriate confidence calibration
 
 **Conclusion**: Lower confidence scores for K>2 are mathematically expected and indicate correct system behavior, not a failure. The system is working as designed when confidence scores are near the theoretical baseline (1/K) for the specified number of speakers.
@@ -466,7 +471,7 @@ For a 3-speaker test case (`qa_project_taste_lab`):
   - Segment duration > 2.0s (MAX_SEGMENT_DURATION)
   - Word count > 8 words (MAX_SEGMENT_WORDS)
 - **Output**: Segments with `{start, end, text, speaker, speaker_conf}` containing grouped words
-- **Preservation**: Individual word-level labels remain accessible in JSON output (`words` array within each segment)
+- **Preservation**: Segments break at every speaker change, so each segment carries the speaker of its words (the JSON output stores one label per segment; there is no per-word `words` array)
 
 #### Step 9: Text Processing and Sentence Splitting
 - **Punctuation**: Whisper model (used for word-level timestamps) outputs text with punctuation and capitalization. No separate punctuation restoration model is needed.
@@ -474,7 +479,7 @@ For a 3-speaker test case (`qa_project_taste_lab`):
   - Punctuation boundaries (`.`, `!`, `?`)
   - Gap between words > 0.3s
   - Segment duration > 2.0s
-  - Word count > 8 words
+  - Word count > 10 words
 - **Purpose**: Create readable output with proper sentence boundaries for downstream processing (summarization, analysis)
 
 ### Technical Specifications
@@ -506,16 +511,16 @@ For a 3-speaker test case (`qa_project_taste_lab`):
 **Clustering Parameters**:
 - Algorithm: K-Means (Lloyd algorithm)
 - Initialization: K-means++ (smart initialization)
-- Number of initializations: 100
+- Number of initializations: 200
 - Maximum iterations: 1000
 - Convergence tolerance: 1e-6
 - Normalization: L2 (Euclidean norm)
 
 **Performance Characteristics**:
 - Processing: Sequential per word (no batching)
-- Memory: ~4-8GB VRAM (GPU) or ~2-4GB RAM (CPU)
-- Speed: ~0.1-0.5s per word embedding (GPU), ~0.5-2s per word (CPU)
-- Example: 289 words, 5-minute audio: ~30-145s GPU, ~145-580s CPU
+- Memory: ~4-8GB VRAM (GPU, not implemented) or ~2-4GB RAM (CPU)
+- Speed: ~0.1-0.5s per word embedding (GPU, not implemented), ~0.5-2s per word (CPU)
+- Example: 289 words, 5-minute audio: ~30-145s GPU (not implemented), ~145-580s CPU
 - Progress reporting: Every 10% completion
 
 **Audio Slicing and Chunking (Long Audio)**:
@@ -540,13 +545,13 @@ For a 3-speaker test case (`qa_project_taste_lab`):
 ## Features
 
 - **Word-Level Timestamp Extraction**: Faster-Whisper (Whisper implementation) for transcription with millisecond-precision timestamps per word, including punctuation and capitalization
-- **Word-Level Speaker Diarization**: Per-word speaker labels using NeMo Titanet (512-dim embeddings) with K-means clustering (n_init=100, max_iter=1000, tol=1e-6). Assigns speaker label to each word instead of per-segment (2-5s segments in standard approach).
+- **Word-Level Speaker Diarization**: Per-word speaker labels using NeMo Titanet (512-dim embeddings) with K-means clustering (n_init=200, max_iter=1000, tol=1e-6). Assigns speaker label to each word instead of per-segment (2-5s segments in standard approach).
 - **Output Formats**: JSON (with segment-level speaker labels and confidence scores), TXT, SRT, VTT
 - **Emotion Detection**: Automatic emotion classification (7 emotions: neutral, joy, sadness, anger, fear, surprise, disgust) per segment in dashboard JSON using `j-hartmann/emotion-english-distilroberta-base` model
 - **Summarization**: HuggingFace BART-large-CNN-SAMSum model (dialogue-finetuned, max_length=150, min_length=80 tokens). Post-processing removes names and places for privacy protection.
-- **Accuracy Improvements**: Temporal smoothing and Viterbi smoothing reduce error rate to ~20% with 3 speakers. Higher speaker counts increase errors due to K-means clustering limitations.
+- **Accuracy Improvements**: Temporal smoothing and Viterbi smoothing correct short speaker switches (no formal evaluation was run; rough estimate ~20% speaker errors with 3 speakers). Higher speaker counts increase errors due to K-means clustering limitations.
 - **Manual Check Export**: CSV files with sentence, speaker, timestamp, confidence columns for easy quality review
-- **YouTube Support**: Direct transcription from YouTube URLs via yt-dlp (audio-only extraction)
+- **YouTube Support**: Direct transcription from YouTube URLs via yt-dlp (audio-only extraction; in `transcribe_files.py` and `streamlit_app.py`)
 - **Voice Activity Detection**: FFmpeg silencedetect filter for VAD-based audio segmentation (natural utterance boundaries)
 - **Speaker Configuration**: Fixed K (required - specify exact speaker count). Auto-detect speaker count is not accurate (reserved for future development).
 
@@ -558,11 +563,11 @@ For a 3-speaker test case (`qa_project_taste_lab`):
 whisper_school_02/                    # Root project directory
 │
 ├── whisper_school_02/                # Main source directory
-│   ├── uploads/                      # Input: Place video/audio files here
-│   ├── transcripts/                  # Output: Generated transcriptions (JSON, TXT, SRT, VTT)
-│   ├── manual_check/                 # Output: CSV files for manual quality checking
-│   ├── summaries/                    # Output: AI-generated summaries (TXT, MD)
-│   ├── dashboard/                    # Output: Combined JSON files (transcript + summary)
+│   ├── uploads/                      # Input: Place video/audio files here (create it yourself; not in the repo)
+│   ├── transcripts/                  # Output (created at runtime): Generated transcriptions (JSON, TXT, SRT, VTT)
+│   ├── manual_check/                 # Output (created at runtime): CSV files for manual quality checking
+│   ├── summaries/                    # Output (created at runtime): AI-generated summaries (TXT, MD)
+│   ├── dashboard/                    # Output (created at runtime): Combined JSON files (transcript + summary)
 │   │
 │   ├── transcribe_files.py           # Main transcription script with speaker diarization
 │   ├── whisper_words.py              # Helper for word-level timestamps
@@ -580,17 +585,20 @@ whisper_school_02/                    # Root project directory
 │   ├── DATA_QUALITY_REPORTING.md     # Data quality reporting documentation
 │   ├── DATA_QUALITY_REPORTING.ipynb  # Data quality reporting notebook
 │   ├── ETHICAL_LEGAL_ASSESSMENT.md   # Ethical and legal assessment document (rubric criteria)
+│   ├── RESPONSIBLE_AI_JUSTIFICATION.md # Responsible and explainable AI written justification
 │   └── TASTELAB_INTEGRATION.md       # Tastelab integration guide (use cases, technical specifications)
 │
-├── dashboard/                        # Output: Dashboard JSON files (root level)
-├── manual_check/                     # Output: CSV files for manual quality checking (root level)
-├── summaries/                        # Output: AI-generated summaries (root level)
-└── transcripts/                      # Output: Generated transcriptions (root level)
+├── dashboard/                        # Output: Dashboard JSON files (root level, created at runtime when run from here)
+├── manual_check/                     # Output: CSV files for manual quality checking (root level, created at runtime)
+├── summaries/                        # Output: AI-generated summaries (root level, created at runtime)
+└── transcripts/                      # Output: Generated transcriptions (root level, created at runtime)
 ```
 
 ---
 
 ## Folders
+
+None of these folders are in the repository: create `uploads/` next to the scripts yourself; the output folders are created at runtime in the current working directory.
 
 ### uploads/
 Input directory for video and audio files. Place your `.mp4`, `.mp3`, `.wav`, `.m4a` files here. Also supports YouTube URLs.
@@ -622,6 +630,8 @@ Combined JSON files ready for dashboard integration:
 ### transcribe_and_summarize.py (Recommended)
 Combined interactive script for transcription and summarization. See "How to Use" section above for detailed usage instructions.
 
+It lists the audio/video files in the `uploads/` folder next to the script (and exits if there are none), then asks for the language (English, Dutch, Dutch + English or auto-detect) and the number of speakers. Option [0] accepts a local file path but does not download YouTube URLs; use `transcribe_files.py` for those.
+
 ---
 
 ### transcribe_files.py
@@ -631,19 +641,19 @@ Main script for transcribing audio/video files with speaker diarization.
 - Detects input: local file or YouTube URL
 - Downloads YouTube videos automatically (audio-only)
 - Converts to 16 kHz mono WAV for optimal processing
-- Uses Faster-Whisper for transcription with word-level timestamps
-- Speaker Diarization using NVIDIA NeMo Titanet model (optional)
+- Uses Faster-Whisper (large-v3, on CPU with int8) for transcription with word-level timestamps; the language is fixed to English (`transcribe_and_summarize.py` offers Dutch, Dutch + English and auto-detect)
+- Speaker Diarization using NVIDIA NeMo Titanet model (always on; use `--speakers 1` for a single speaker)
 - Post-processing: splits sentences, distributes timestamps
 - Exports in 4 formats: JSON, TXT, SRT, VTT
 
 **Speaker Diarization Implementation:**
 - **Granularity**: Word-level (one label per word) vs sentence-level (one label per 2-5s segment)
 - **Titanet Model**: NVIDIA NeMo EncDecSpeakerLabelModel extracts 512-dimensional embeddings per word
-- **Audio Processing**: Per-word audio chunks with 0.4s padding (word_start-0.4s to word_end+0.4s) for embedding extraction
+- **Audio Processing**: Per-word audio chunks with 0.5s padding (word_start-0.5s to word_end+0.5s) for embedding extraction
 - **Clustering**: K-means (Lloyd algorithm, n_init=200, max_iter=1000, tol=1e-6) on L2-normalized embeddings
 - **Confidence Calculation**: Softmax of negative Euclidean distances to cluster centers, range [0.0, 1.0]
 - **Post-Processing**: Temporal smoothing (window-based correction) and Viterbi smoothing (transition penalty) for improved accuracy
-- **Fixed K** (Required): User must specify exact speaker count. Uses fixed K with 5 random seeds [42, 123, 456, 789, 999], selects best by inertia. This is the only reliable method.
+- **Fixed K** (Required): User must specify exact speaker count. Tries the random seeds [42, 123, 456, 789, 999] in order and keeps the first clustering with exactly K clusters (normally seed 42). This is the only reliable method.
 - **Auto-Detection**: Not accurate. Tests K=2 to K=6 via silhouette score, but produces unreliable results. Reserved for future development only. Do not use for production.
 
 **Usage:** See "How to Use" section above for detailed usage instructions and examples.
@@ -659,9 +669,9 @@ Helper module for word-level timestamp extraction.
 - Used by `transcribe_files.py` for precise timestamps
 
 **Technical details:**
-- Loads Whisper model once and reuses it (for performance)
-- Supports GPU and CPU
-- Uses float16 for balance between speed and accuracy
+- Loads the Whisper large-v3 model once and reuses it (for performance)
+- Runs on CPU only (`device="cpu"`)
+- Uses int8 quantization (`compute_type="int8"`) for CPU speed
 
 **Usage:**
 Automatically called by `transcribe_files.py`. Can also be used standalone as a module.
@@ -673,9 +683,18 @@ AI-powered summary generation from transcriptions. See "How to Use" section abov
 
 **Features:**
 - Privacy protection: Removes names and places from summaries
-- Anti-hallucination: Detects and removes invented names/references
+- Anti-hallucination: `filter_hallucinations()` is included but not called by the pipeline
 - BART-large-CNN-SAMSum model (dialogue-finetuned)
-- RAG (Retrieval-Augmented Generation) for long texts
+- RAG (Retrieval-Augmented Generation) code is included but switched off (both entry points pass `use_rag=False`); texts over 2000 characters are summarized hierarchically in chunks instead
+
+---
+
+### streamlit_app.py (Optional)
+Web interface for the same pipeline (upload a file or paste a URL, choose language and speakers, download TXT/JSON/SRT/VTT). Streamlit is not in `requirements.txt`; install and start it with:
+```bash
+pip install streamlit
+streamlit run streamlit_app.py
+```
 
 ---
 
@@ -721,11 +740,11 @@ Each transcription generates 4 output files in the `transcripts/` directory:
 ### TXT Transcript
 Readable text format with timestamps and speaker labels:
 ```
-[00:00.000 - 00:01.120] SPEAKER_00: I said, hey dude...
-[00:01.500 - 00:03.200] SPEAKER_01: Hello, how are you?
+[00:00:00.000] [SPEAKER_00 0.36] I said, hey dude...
+[00:00:01.500] [SPEAKER_01 0.35] Hello, how are you?
 ```
 
-**Format:** `[start_time - end_time] SPEAKER_XX: text`
+**Format:** `[start_time] [SPEAKER_XX confidence] text`
 
 ### SRT Subtitle
 Standard subtitle format for video players:
@@ -746,10 +765,10 @@ Web video text tracks format:
 ```
 WEBVTT
 
-00:00.000 --> 00:01.120
+00:00:00.000 --> 00:00:01.120
 [SPEAKER_00 0.51] I said, hey dude...
 
-00:01.500 --> 00:03.200
+00:00:01.500 --> 00:00:03.200
 [SPEAKER_01 0.89] Hello, how are you?
 ```
 
@@ -793,7 +812,7 @@ Combined transcript and summary with emotion/sentiment analysis:
 - `emotion`: Detected emotion per segment (string: "neutral", "joy", "sadness", "anger", "fear", "surprise", "disgust")
   - Added automatically during summary generation
   - Uses `j-hartmann/emotion-english-distilroberta-base` model (DistilRoBERTa-based classifier)
-  - 7 emotion categories (Ekman 6 + contempt)
+  - 7 emotion categories (Ekman 6 + neutral)
   - Helps identify emotional patterns in conversations
 
 ---
@@ -812,8 +831,8 @@ Combined transcript and summary with emotion/sentiment analysis:
 - **Model**: BART-large-CNN-SAMSum (dialogue-finetuned)
 - **Max length**: 150 tokens
 - **Min length**: 80 tokens
-- **RAG**: Automatic for long texts
-- **Anti-hallucination**: Automatic
+- **RAG**: Off (both entry points pass `use_rag=False`)
+- **Anti-hallucination**: Not active (`filter_hallucinations()` is never called)
 
 ---
 
@@ -822,7 +841,7 @@ Combined transcript and summary with emotion/sentiment analysis:
 ### "No module named 'nemo'"
 NeMo toolkit is not installed. Install with:
 ```bash
-pip install nemo_toolkit[all]
+pip install "nemo_toolkit[asr]"
 ```
 Make sure you're in the correct virtual environment.
 
@@ -836,15 +855,11 @@ Torchaudio native library failed to load. See `INSTALL_WINDOWS.md` for solutions
 3. Verify CUDA compatibility
 
 ### "CUDA out of memory"
-GPU memory is insufficient. The script will automatically fall back to CPU mode. To force CPU mode, set:
-```bash
-set CUDA_VISIBLE_DEVICES=
-```
-Or modify `transcribe_files.py` to disable CUDA.
+GPU memory is insufficient. Transcription and speaker diarization already run on CPU; only the summarization and emotion models use the GPU when CUDA is available, without an automatic CPU fallback. Modify `summarize_transcript.py` to run them on CPU if needed.
 
 ### "NeMo speaker models not available"
 Titanet speaker model failed to load. Check:
-1. NeMo toolkit is fully installed: `pip install nemo_toolkit[all]`
+1. NeMo toolkit is fully installed: `pip install "nemo_toolkit[asr]"`
 2. All NeMo dependencies are installed (see requirements.txt)
 3. You have internet connection for model download
 4. Check console output for specific import errors
@@ -886,7 +901,7 @@ See "Implementation: Word-Level Speaker Diarization" section above for detailed 
 
 #### Stage 2: Per-Word Audio Chunk Extraction
 - **Process**: For each word, extract an audio chunk centered on that word
-- **Padding**: 0.4 seconds before and after each word for context
+- **Padding**: 0.5 seconds before and after each word for context
 - **Purpose**: Capture enough audio context for accurate speaker embedding
 - **Output**: Temporary audio files for each word (`word_00001.wav`, etc.)
 
@@ -900,10 +915,10 @@ See "Implementation: Word-Level Speaker Diarization" section above for detailed 
   - **Prosodic Features**: Speaking rate, rhythm, intonation patterns learned by recurrent neural network layers (capture temporal dependencies)
   - **Timbre**: Voice quality characteristics (brightness, nasality, breathiness, hoarseness) encoded in embedding dimensions
 - **Encoding Process**: Audio waveform → Spectrogram (time-frequency representation via FFT) → Convolutional layers (extract local patterns) → Recurrent layers (capture temporal dependencies) → Attention/Encoder layers (learn speaker-discriminative features) → 512-dimensional embedding vector
-- **Device**: CPU-only (see "CPU-Only Implementation" section below for details)
-- **Processing**: Sequential loop (one word per iteration, line 1402: `for idx, w in enumerate(words)`)
+- **Device**: CPU-only (see "CPU vs GPU: Device Distribution and Technical Constraints" section below for details)
+- **Processing**: Sequential loop (one word per iteration in `compute_word_speakers()`: `for idx, w in enumerate(words)`)
 - **Method**: `spk_model.get_embedding(chunk_file_path)` - accepts single file path string
-- **Conversion**: Immediate CPU conversion (`emb_vec = embs.squeeze().detach().cpu().numpy()`, line 1417)
+- **Conversion**: Immediate CPU conversion (`emb_vec = embs.squeeze().detach().cpu().numpy()` in `compute_word_speakers()`)
 - **Output**: Accumulated embeddings list, then stacked to matrix `(num_words, 512)`
 - **Preprocessing**: L2 normalization (L2 norm) for clustering
 
@@ -911,9 +926,9 @@ See "Implementation: Word-Level Speaker Diarization" section above for detailed 
 - **Algorithm**: K-means clustering (Lloyd algorithm, n_init=200, max_iter=1000, tol=1e-6) - increased from 100 to 200 for better clustering
 - **Why Clustering is Used**: Embeddings capture voice characteristics (pitch, formants, spectral features, prosody, timbre) but not explicit speaker identity. K-means groups word embeddings with similar voice characteristics into clusters representing speakers. Assumption: words from same speaker have similar embeddings (similar voice characteristics), words from different speakers have different embeddings (different pitch, formants, spectral patterns).
 - **Clustering Method**: Groups embeddings into K clusters (K = number of speakers) based on Euclidean distance in 512-dimensional embedding space. Each cluster represents a speaker (cluster center represents "average" voice characteristics of that speaker).
-- **Fixed K** (Required): User specifies exact speaker count. Tests 5 random seeds [42, 123, 456, 789, 999], selects best by inertia (lowest within-cluster sum of squares)
+- **Fixed K** (Required): User specifies exact speaker count. Tries the random seeds [42, 123, 456, 789, 999] in order and keeps the first clustering with exactly K clusters (normally seed 42)
 - **Auto-Detection** (Not Accurate): Not recommended. Tests K=2 to K=6 via silhouette score, but produces unreliable results. Reserved for future development only.
-- **Stability**: Fixed K tests multiple seeds and selects best clustering result (lowest inertia)
+- **Stability**: Each KMeans run keeps the best of its 200 initializations (lowest inertia); further seeds are only tried if a seed does not give K clusters
 - **Output**: Cluster labels for each word embedding (each word assigned to one of K speaker clusters)
 
 #### Stage 5: Speaker Label Assignment
@@ -926,15 +941,15 @@ See "Implementation: Word-Level Speaker Diarization" section above for detailed 
 - **Process**: Group consecutive words from the same speaker into segments
 - **Splitting**: Create new segment when:
   - Speaker changes
-  - Gap between words exceeds threshold (0.5s)
-  - Segment duration exceeds limit (3.0s)
-  - Word count exceeds limit (15 words)
+  - Gap between words exceeds threshold (0.3s)
+  - Segment duration exceeds limit (2.0s)
+  - Word count exceeds limit (8 words)
 - **Output**: Final segments with speaker labels and confidence scores
 
 ### Difference from Sentence-Level Diarization
 
 **Granularity**:
-- Word-level: One speaker label per word during processing (millisecond-precision timestamps from Faster-Whisper). Words are then grouped into sentences/segments in the final output for readability, but each word retains its individual speaker label in the JSON output (`words` array within each segment).
+- Word-level: One speaker label per word during processing (millisecond-precision timestamps from Faster-Whisper). Words are then grouped into sentences/segments in the final output for readability; a new segment starts whenever the word-level speaker changes, and the JSON output stores one label per segment.
 - Sentence-level: One speaker label per 2-5 second segment (entire segment gets dominant speaker)
 - Impact: Multi-speaker segments (e.g., 3s segment with 2 speakers) result in mislabeling of all words in sentence-level approach
 
@@ -949,50 +964,51 @@ See "Implementation: Word-Level Speaker Diarization" section above for detailed 
 - Trade-off: Word-level requires more processing time (289 embeddings vs ~20-100 segments) but provides finer granularity
 
 **Configuration Options**:
-- Fixed K: User specifies exact speaker count (e.g., `--speakers 2`), uses fixed K clustering with 5 random seeds [42, 123, 456, 789, 999], selects best by inertia. This is the only reliable method.
+- Fixed K: User specifies exact speaker count (e.g., `--speakers 2`), uses fixed K clustering and tries the random seeds [42, 123, 456, 789, 999] in order until one gives exactly K clusters (normally seed 42). This is the only reliable method.
 - Auto-detection: Not accurate. Tests K=2 to K=6 via silhouette score, but produces unreliable results. Reserved for future development only. Do not use for production.
 
 ### CPU vs GPU: Device Distribution and Technical Constraints
 
-**Why GPU Works for Transcription but Not for Speaker Diarization**:
+**Why GPU Could Work for Transcription but Not for Speaker Diarization**:
 
 **Transcription (GPU-compatible)**:
-- **Input**: Full audio file (single input, fixed format)
-- **Processing**: Single forward pass through model (entire audio processed at once)
+- **Input**: VAD speech segments of the audio (fixed format)
+- **Processing**: One forward pass per segment (segments are independent of each other)
 - **Batch size**: `batch_size = 1` (single file per batch)
 - **Memory**: Model + single audio tensor in GPU memory
 - **Why GPU works**: Single large tensor operation benefits from GPU parallelization (Whisper attention layers compute in parallel)
+- **Current code**: Faster-Whisper is configured for CPU (`device="cpu"`, `compute_type="int8"`, model large-v3), so transcription does not use the GPU either
 
 **Speaker Diarization (CPU-only)**:
 - **Input**: Multiple variable-length chunks (one per word, `n = 289` words for 5-minute audio)
 - **Processing**: Sequential processing (word `i` must complete before word `i+1` starts)
-- **Chunk variation**: Variable chunk lengths `d_chunk_i ∈ [0.5, 1.5]` s (depends on word duration)
+- **Chunk variation**: Variable chunk lengths `d_chunk_i ∈ [1.1, 2.0]` s (depends on word duration)
 - **Why GPU doesn't work**: Sequential dependency prevents batching, variable lengths prevent uniform tensor stacking
 
 **Device Distribution**:
 
-**GPU**: Transcription (Faster-Whisper)
-- Device: GPU if available, falls back to CPU on OOM
-- Model: Faster-Whisper (Whisper implementation)
-- Processing: Full audio transcription with word-level timestamps, `batch_size = 1`
+**CPU**: Transcription (Faster-Whisper)
+- Device: CPU only (`device="cpu"`, `compute_type="int8"`); the GPU is not used
+- Model: Faster-Whisper (Whisper large-v3)
+- Processing: Transcription per VAD segment with word-level timestamps
 
 **CPU**: Speaker Diarization Pipeline
 1. Word timestamp extraction (Faster-Whisper): Sequential processing
-2. Audio chunk extraction (line 1402: `for idx, w in enumerate(words)`):
-   - Padding: `p = 0.4` s before/after each word (line 1409)
-   - Chunk duration: `d_chunk = d_word + 2p = d_word + 0.8` s
-   - Range: `d_chunk ∈ [0.5, 1.5]` s (variable per word)
+2. Audio chunk extraction (`compute_word_speakers()`: `for idx, w in enumerate(words)`):
+   - Padding: `p = 0.5` s before/after each word
+   - Chunk duration: `d_chunk = d_word + 2p = d_word + 1.0` s
+   - Range: `d_chunk ∈ [1.1, 2.0]` s (variable per word)
    - Output: Individual WAV files (`word_00001.wav`, etc.)
-3. Embedding extraction (Titanet, line 3302: `device = torch.device("cpu")`):
+3. Embedding extraction (Titanet, `get_speaker_model()`: `device = torch.device("cpu")`):
    - Sequential processing: one chunk per iteration
    - Method: `spk_model.get_embedding(str(chunk_file))` (file path input)
    - Output: 512-dimensional vector `v ∈ ℝ^512`
-   - Conversion: Immediate CPU conversion (line 1417: `.cpu().numpy()`)
+   - Conversion: Immediate CPU conversion (in `compute_word_speakers()`: `.cpu().numpy()`)
 4. K-Means clustering: scikit-learn on CPU numpy arrays
 
 **CPU Constraint: Sequential Architecture**:
 
-**How Sequential Processing Works** (line 1402):
+**How Sequential Processing Works** (`compute_word_speakers()`):
 ```python
 for idx, w in enumerate(words):  # Sequential loop: word i before word i+1
     # Step 1: Extract chunk for word i
@@ -1020,16 +1036,16 @@ for idx, w in enumerate(words):  # Sequential loop: word i before word i+1
    - Required for GPU: `get_embedding(batch_tensor)` → returns `tensor[B, 512]` where `B = batch_size`
    - Problem: API does not support batch input in current form
 
-3. **Immediate CPU Conversion**: Embeddings converted to CPU numpy immediately (line 1417)
+3. **Immediate CPU Conversion**: Embeddings converted to CPU numpy immediately (in `compute_word_speakers()`)
    - Reason: Accumulate embeddings in Python list for K-means clustering (scikit-learn requires numpy arrays)
    - Impact: No GPU accumulation possible (each embedding moved to CPU before next iteration)
 
 **Variable Chunk Length Problem**:
 
 **Current CPU Method**: Variable chunk lengths per word
-- Chunk duration: `d_chunk_i = d_word_i + 2p` where `p = 0.4` s
-- Range: `d_chunk_i ∈ [0.5, 1.5]` s (varies per word)
-- Example: Short word "the" → `d_chunk = 0.5` s, long word "hello" → `d_chunk = 1.2` s
+- Chunk duration: `d_chunk_i = d_word_i + 2p` where `p = 0.5` s
+- Range: `d_chunk_i ∈ [1.1, 2.0]` s (varies per word)
+- Example: Short word "the" → `d_chunk = 1.1` s, long word "hello" → `d_chunk = 1.4` s
 
 **GPU Requirement**: Uniform batch length
 - All chunks in batch must have same length: `d_batch = max(d_chunk_i)` for all `i` in batch
@@ -1039,7 +1055,7 @@ for idx, w in enumerate(words):  # Sequential loop: word i before word i+1
 **Why Variable vs Uniform Padding Produces Different Audio**:
 
 1. **Per-word padding** (current): Each word padded independently
-   - Chunk `i`: `[word_i_start - 0.4s, word_i_end + 0.4s]` (0.4s padding regardless of word length)
+   - Chunk `i`: `[word_i_start - 0.5s, word_i_end + 0.5s]` (0.5s padding regardless of word length)
    - Result: Padding amount constant per word, chunk length variable
 
 2. **Per-batch padding** (GPU): All chunks padded to batch maximum
@@ -1054,11 +1070,11 @@ for idx, w in enumerate(words):  # Sequential loop: word i before word i+1
 
 **Current CPU Method** (file-based I/O):
 ```python
-# Step 1: Extract chunk to file (line 1415)
+# Step 1: Extract chunk to file (in compute_word_speakers())
 chunk_file = tmpdir / f"word_{idx:05d}.wav"
 make_audio_chunk(wav_path, chunk_start, chunk_end, chunk_file)  # Write WAV file
 
-# Step 2: Read file for embedding (line 1416)
+# Step 2: Read file for embedding (in compute_word_speakers())
 embs = spk_model.get_embedding(str(chunk_file))  # NeMo reads WAV file
 ```
 - **I/O overhead**: Each chunk written to disk, then read from disk
@@ -1107,8 +1123,8 @@ batch_tensor = torch.stack([chunk_0, chunk_1, ..., chunk_B-1])  # Shape: [B, C, 
 **GPU Batch Processing**:
 - Model in GPU memory: ~500MB-1GB (Titanet Large, float32)
 - Per-batch memory: Batch tensor `[B, C, S_max]` where `B = 32`, `S_max = max(samples)`
-  - Example: `B = 32`, `C = 1`, `S_max = 16000 × 1.5 = 24000` samples
-  - Memory: `32 × 1 × 24000 × 4 bytes = 3.07MB` per batch
+  - Example: `B = 32`, `C = 1`, `S_max = 16000 × 2.0 = 32000` samples
+  - Memory: `32 × 1 × 32000 × 4 bytes = 4.10MB` per batch
 - Batch embeddings: `[B, 512]` = `32 × 512 × 4 bytes = 65.5KB` per batch
 - Total GPU memory: Model + batch tensors + embeddings (~4-8GB VRAM)
 
@@ -1133,7 +1149,7 @@ for chunk_file in chunks:  # Still sequential loop
 CPU implementation chosen due to time constraints during development. GPU implementation requires:
 1. Replace sequential loop with batch collection (collect all chunks before processing)
 2. Replace file-based chunking with tensor-based extraction (load audio once, slice tensors)
-3. Modify padding: variable per word (`d_chunk_i = d_word_i + 0.8`) → uniform per batch (`d_batch = max(d_chunk_i)`)
+3. Modify padding: variable per word (`d_chunk_i = d_word_i + 1.0`) → uniform per batch (`d_batch = max(d_chunk_i)`)
 4. Modify NeMo API usage: file path → tensor batch (requires NeMo API modification or wrapper)
 
 **Performance (CPU)**:
@@ -1172,7 +1188,7 @@ Architectural changes required:
 
 **Fixed Speaker Count (K known)** - **Required for Accurate Results**:
 - **Configuration**: User specifies exact number of speakers (e.g., `--speakers 2`)
-- **Clustering**: K-means with fixed K, tests 5 random seeds [42, 123, 456, 789, 999], selects best by inertia
+- **Clustering**: K-means with fixed K, tries the random seeds [42, 123, 456, 789, 999] in order and keeps the first clustering with exactly K clusters (normally seed 42)
 - **Result**: Produces K clusters when valid clustering found (all seeds tested until valid K found)
 - **Confidence scores**: Calculated via softmax of negative distances, range [0.0, 1.0]
 - **Usage**: This is the only reliable method. Always specify exact speaker count for production use.
@@ -1281,7 +1297,7 @@ Architectural changes required:
 
 **Planned Implementation**:
 - Overlapping speech: Detect simultaneous speech using VAD (Voice Activity Detection), assign both speakers to overlapping region, or use source separation before embedding extraction
-- Brief interjections: Increase padding for short words (if word duration < 0.2s, use padding = 0.6s instead of 0.4s)
+- Brief interjections: Increase padding for short words (if word duration < 0.2s, use padding = 0.6s instead of 0.5s)
 - Speaker transitions: Detect mid-word pauses (gap > 0.1s within word), split word at pause, assign separate embeddings to each segment
 - Overlapping segments: Calculate confidence scores using weighted average of overlapping word confidences (weight by duration of overlap)
 
@@ -1307,7 +1323,7 @@ Architectural changes required:
 
 **Fixed K Configuration (Required for Accurate Results)**:
 - Specify exact speaker count using `--speakers N` flag or interactive prompt
-- System uses fixed K clustering with 5 random seeds [42, 123, 456, 789, 999], selects best by inertia
+- System uses fixed K clustering and tries the random seeds [42, 123, 456, 789, 999] in order until one gives exactly K clusters (normally seed 42)
 - Produces K clusters (validated: unique labels == K before accepting clustering)
 - Confidence scores calculated per word (softmax of negative distances, range [0.0, 1.0])
 - **This is the only reliable method. Always specify exact speaker count.**
@@ -1324,7 +1340,7 @@ python transcribe_files.py --speakers 2 video.mp4
 
 # Interactive mode - specify K when prompted
 python transcribe_and_summarize.py
-# Prompt: "Number of speakers: 2"
+# Speaker menu: choose [2] "Two speakers" (or [5] for a custom number)
 # Always enter exact number of speakers. Do not use auto-detect.
 
 # If speaker count unknown, test multiple fixed K values:
@@ -1347,16 +1363,14 @@ python transcribe_files.py --speakers 3 video.mp4  # Test with 3 speakers
 - Multiple output formats (JSON, TXT, SRT, VTT, CSV)
 
 **Key Achievements**:
-- **Error Rate Reduction**: 83% fewer errors compared to sentence-level approach (43% → 5-10%)
-- **Accuracy**: ~90-95% correct speaker identification with fixed K (vs ~57% with sentence-level)
+- **Evaluation**: No formal evaluation (DER for speaker labels, WER for transcription) was run. The only figure is a rough estimate of ~20% speaker-label errors with 3 speakers
 - **Processing**: Complete 13-stage pipeline from audio input to speaker-labeled transcripts
-- **Transcription Accuracy**: ~85-95% estimated (typical for Faster-Whisper, 1-3% hallucinations expected)
 
 **Important Notes**:
 - **Fixed Speaker Count Required**: Always specify exact number of speakers (e.g., `--speakers 3`) for accurate results
 - **Speaker Confidence**: Scores decrease as K increases (E[conf | K] = 1/K). For K=3: mean ~0.364 is expected, not a failure
-- **Transcription Accuracy**: ~85-95% (not 100%) due to ASR limitations (hallucinations 1-3%, WER 5-15%)
-- **Auto-Detection**: Not accurate (~70% accuracy) - reserved for future development
+- **Transcription Accuracy**: Not 100% due to ASR limitations (hallucinations, missed words); not measured in this project
+- **Auto-Detection**: Not accurate - reserved for future development
 
 **Technical Innovation**:
 - Word-level granularity enables accurate attribution even during rapid speaker switches

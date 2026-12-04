@@ -28,9 +28,14 @@ dashboard/instance/
 *.mkv
 *.wav
 *.mp3
+*.m4a
+*.flac
+uploads/
 transcripts/
 summaries/
 manual_check/
+whisper_school_02/**/dashboard/
+*_dashboard.json
 sentiment_analysis/
 dashboard_data/
 pipeline_outputs/

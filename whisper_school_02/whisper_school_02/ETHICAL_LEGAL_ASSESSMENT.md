@@ -19,35 +19,35 @@
 
 **Ethical Considerations**:
 - **Consent (GDPR Article 7)**: No consent mechanism implemented - requires explicit consent from all speakers
-- **Data Minimization (GDPR Article 5(1)(c))**: Word-level chunks with 0.4s padding (27.3% word audio, 72.7% padding - necessary for Titanet model input ~0.5-1.0s minimum). Summary generation removes names and places for privacy protection.
+- **Data Minimization (GDPR Article 5(1)(c))**: Word-level chunks with 0.5s padding (for a 0.3s word: 23.1% word audio, 76.9% padding - necessary for Titanet model input ~0.5-1.0s minimum). Summary generation removes names and places for privacy protection.
 - **Purpose Limitation (GDPR Article 5(1)(b))**: Speaker diarization only, anonymous labels (SPEAKER_00), no identification
-- **Storage Limitation (GDPR Article 5(1)(e))**: Temporary files auto-deleted (`tempfile.TemporaryDirectory()`, line 1394), embeddings in RAM during clustering only (~145-580s), no persistence
+- **Storage Limitation (GDPR Article 5(1)(e))**: Temporary files auto-deleted (`tempfile.TemporaryDirectory()` in `compute_word_speakers()`), embeddings in RAM during clustering only (~145-580s); output files (transcripts/, manual_check/, summaries/, dashboard/) persist until deleted manually
 
 **Technical Implementation**:
-- **Audio Enhancement** (line 4127: `enhance_audio(wav_temp, wav)`):
-  - **Pipeline**: FFmpeg filters applied sequentially: loudnorm (I=-16 LUFS, TP=-1.5 dB), highpass (120 Hz removes low-frequency noise), lowpass (7000 Hz removes high-frequency noise), anlmdn (adaptive non-local means denoising, s=0.0002), dynaudnorm (g=5, s=0.9), volume boost (1.4x)
+- **Audio Enhancement** (`enhance_audio(wav_temp, wav)` in `process_item()`):
+  - **Pipeline**: FFmpeg filters applied sequentially: highpass (120 Hz removes low-frequency noise), lowpass (7000 Hz removes high-frequency noise), anlmdn (adaptive non-local means denoising, s=0.0002), volume boost (1.5x), dynaudnorm (g=5, s=0.95); the two-pass loudnorm variant in the code currently fails at its analysis step and is not applied
   - **Purpose**: Normalize volume, reduce noise, improve embedding quality
   - **Trade-offs**: Filters may remove voice characteristics outside 120-7000 Hz range, volume boost may cause clipping in loud recordings
   - **Processing Time**: ~5-10 seconds per file
-- **Chunk Extraction** (line 1409-1411):
-  - **Method**: Extract word boundaries from Whisper timestamps, add 0.4s padding before/after each word
+- **Chunk Extraction** (`compute_word_speakers()`):
+  - **Method**: Extract word boundaries from Whisper timestamps, add 0.5s padding before/after each word
   - **Output**: Individual WAV files (`word_00001.wav`, `word_00002.wav`, etc.), 16kHz, 16-bit PCM, mono
-  - **File Size**: ~16-32 KB per chunk (depends on word duration + 0.8s padding)
+  - **File Size**: ~35-64 KB per chunk (depends on word duration + 1.0s padding)
   - **Storage**: Temporary directory, auto-deleted after embedding extraction
-- **Embedding Extraction** (line 1416: `spk_model.get_embedding(chunk_file)`):
+- **Embedding Extraction** (`spk_model.get_embedding(chunk_file)` in `compute_word_speakers()`):
   - **Model**: NeMo Titanet Large (`titanet_large` from HuggingFace)
   - **Input**: Audio chunk file (minimum ~0.5s duration required for stable embeddings)
   - **Output**: 512-dimensional float32 vector, L2-normalized to unit length
   - **Processing**: Sequential (CPU), ~0.1-0.5s per chunk, no batching (file-based I/O)
   - **Memory**: ~2 KB per embedding (512 floats × 4 bytes)
-- **Cleanup**: `tempfile.TemporaryDirectory()` context manager (line 1394) ensures automatic deletion on exit, chunks deleted immediately after embedding extraction (sequential processing)
+- **Cleanup**: `tempfile.TemporaryDirectory()` context manager (in `compute_word_speakers()`) ensures automatic deletion on exit; all chunks are deleted together once embedding extraction finishes
 
 **Risk Assessment**:
 - **Audio Chunks**: Low risk - auto-deleted, ~0.1-0.5s exposure per chunk
 - **Embeddings**: Medium risk - ~145-580s in RAM (578 KB for 289 words), memory dump could enable re-identification
 - **Enhancement Artifacts**: Low risk - filters may remove voice characteristics, minimal impact
 
-**Compliance**: Auto-deletion, no persistence, purpose limitation enforced. No consent mechanism implemented, enhancement artifacts need validation.
+**Compliance**: Auto-deletion of temporary files, purpose limitation enforced. Output files persist and must be deleted manually. No consent mechanism implemented, enhancement artifacts need validation.
 
 #### 2. Speaker Identification vs Speaker Diarization
 
@@ -56,8 +56,8 @@
 - **Speaker Diarization**: Anonymous labels (SPEAKER_00, SPEAKER_01) - Medium risk, may not require explicit consent if no identification possible, embeddings may qualify as biometric data but anonymous labels reduce identifiability
 
 **Current Implementation**:
-- **Output Format** (line 1417-1420): `{speaker: "SPEAKER_00", speaker_conf: 0.85}` - Generic labels (SPEAKER_00, SPEAKER_01), not names or IDs
-- **Clustering Process** (line 1446-1450):
+- **Output Format** (`compute_word_speakers()`): `{speaker: "SPEAKER_00", speaker_conf: 0.85}` - Generic labels (SPEAKER_00, SPEAKER_01), not names or IDs
+- **Clustering Process** (`compute_word_speakers()`):
   - **Algorithm**: K-means on L2-normalized 512-dimensional embeddings
   - **Input**: Stacked embeddings matrix `X` of shape `(num_words, 512)`, normalized per row
   - **Distance Metric**: Euclidean distance in 512-dimensional space
@@ -99,15 +99,15 @@
   - **Confidentiality**: Data minimization, access logging
 
 **Technical Implementation - Current Security Measures**:
-- **Cloud Processing Architecture**:
-  - **Audio Upload**: Files transmitted to cloud service (TLS/SSL encryption required)
-  - **Processing**: Cloud API calls (NeMo Titanet via cloud endpoint)
-  - **Storage**: Temporary files in cloud storage (encryption at rest required)
-  - **Third-Party Access**: Cloud provider has access during processing (data processing agreement required per GDPR Article 28)
+- **Local Processing Architecture**:
+  - **Audio Input**: Files are read from the local disk (no upload); only YouTube URLs are downloaded with yt-dlp
+  - **Processing**: All models (Faster-Whisper, NeMo Titanet, summarization and emotion models) run locally; there are no cloud API calls
+  - **Storage**: Temporary files in the local temp directory; output files (transcripts/, manual_check/, summaries/, dashboard/) persist on the local disk
+  - **Network Use**: Only model downloads on first use (Hugging Face / NVIDIA model hubs); a cloud deployment would require the measures below (TLS/SSL, GDPR Article 28 agreement)
 
 **Security Vulnerabilities - Detailed Analysis**:
 
-**A. Network Transmission**:
+**A. Network Transmission** (only relevant for a cloud deployment; the current code sends no audio over the network):
 - **Attack Vector**: Man-in-the-middle (MITM), packet interception, network sniffing
 - **Data Exposed**: Audio files (raw WAV), embeddings (if transmitted), speaker labels
 - **Risk Level**: High (unencrypted transmission exposes all data)
@@ -116,13 +116,13 @@
   - **Certificate Validation**: Verify server certificates (prevent MITM)
   - **HTTPS Only**: No HTTP connections (force encrypted)
   - **API Authentication**: Token-based authentication (OAuth 2.0, API keys)
-- **Compliance**: Must implement TLS/SSL encryption for all cloud API calls
+- **Compliance**: A cloud deployment would need TLS/SSL encryption for all cloud API calls
 
 **B. Storage Security**:
 - **Temporary Files on Disk**:
   - **Location**: `tempfile.TemporaryDirectory()` (OS default: `/tmp` on Linux, `%TEMP%` on Windows)
   - **File Format**: WAV files (uncompressed audio, 16-bit PCM, 16kHz, mono)
-  - **File Size**: ~16-32 KB per chunk (289 words × 20 KB average = ~5.8 MB total)
+  - **File Size**: ~35-64 KB per chunk (289 words × 40 KB average = ~11.6 MB total)
   - **Lifespan**: ~0.1-0.5s per chunk (sequential processing), all chunks exist simultaneously for ~28.9-144.5s
   - **Access Permissions**: OS default (typically 0600 on Linux, user-only on Windows)
   - **Encryption**: Depends on OS disk encryption (BitLocker on Windows, LUKS on Linux)
@@ -132,7 +132,7 @@
     - **File-Level Encryption**: Encrypt temporary files before writing (AES-256)
     - **Secure Deletion**: Overwrite files before deletion (prevent recovery)
   - **Compliance**: Requires OS-level disk encryption or file-level encryption
-- **Cloud Storage**:
+- **Cloud Storage** (only relevant for a cloud deployment; not used by the current code):
   - **Risk Level**: High (cloud storage accessible to provider, requires encryption)
   - **Mitigation Required**:
     - **Encryption at Rest**: AES-256 encryption (server-side or client-side)
@@ -161,9 +161,9 @@
   - **Model**: NeMo Titanet Large (~23 MB model weights)
   - **Risk Level**: Low (model weights not sensitive, publicly available)
 
-**D. Third-Party Access**:
+**D. Third-Party Access** (only relevant for a cloud deployment; the current code runs locally):
 - **Cloud Provider Access**:
-  - **Data Exposure**: Audio files, embeddings (processed in cloud)
+  - **Data Exposure**: Audio files, embeddings (if processed in the cloud)
   - **Access Duration**: During processing only (temporary)
   - **Risk Level**: Medium (depends on provider's security practices, compliance)
   - **Mitigation Required**:
@@ -171,7 +171,7 @@
     - **Encryption**: Client-side encryption before transmission (provider cannot decrypt)
     - **Access Logging**: Audit trail of provider access
     - **Compliance Verification**: SOC 2, ISO 27001, GDPR compliance certification
-  - **Compliance**: Must establish Article 28 data processing agreement with cloud provider
+  - **Compliance**: A cloud deployment would need an Article 28 data processing agreement with the cloud provider
 
 **E. Model Integrity**:
 - **Model Download**: NeMo Titanet downloaded from HuggingFace
@@ -187,7 +187,7 @@
 - **File System Access**:
   - **Audio Input Files**: User-provided (user controls access)
   - **Temporary Files**: OS default permissions (user-only on Windows, 0600 on Linux)
-  - **Output Files**: User-specified location (user controls access)
+  - **Output Files**: `transcripts/`, `manual_check/`, `summaries/`, `dashboard/` in the working directory; they persist until deleted (user controls access)
 - **Process Access**:
   - **Authentication**: None (local process, user authentication via OS)
   - **Authorization**: None (no multi-user system)
@@ -197,20 +197,20 @@
 
 | Vulnerability | Likelihood | Impact | Risk Level | Mitigation Status |
 |--------------|------------|--------|------------|-------------------|
-| Network interception (cloud) | Medium | High | High | Requires TLS/SSL encryption (TLS 1.2+) |
+| Network interception (cloud deployment only) | Medium | High | High | Requires TLS/SSL encryption (TLS 1.2+) |
 | Unencrypted disk storage | Low | High | Medium | Requires OS-level disk encryption (BitLocker/LUKS/FileVault) or file-level encryption (AES-256) |
 | Memory dump extraction | Low | High | Medium | Should explicitly zero embeddings after use, prevent memory swapping (`mlock()` on Linux) |
-| Third-party access (cloud) | Medium | Medium | Medium | Requires Article 28 data processing agreement with cloud provider |
+| Third-party access (cloud deployment only) | Medium | Medium | Medium | Requires Article 28 data processing agreement with cloud provider |
 | Model tampering | Low | Low | Low | Should verify SHA256 checksum before loading model |
 | Unauthorized file access | Low | Medium | Low | OS-level permissions sufficient (0600 on Linux, user-only on Windows) |
 
 **Compliance Checklist**:
-- Encryption required for network transmission (TLS/SSL) for cloud API calls
+- Encryption required for network transmission (TLS/SSL) for cloud API calls (only in a cloud deployment; the current code makes none)
 - Encryption at rest recommended (OS disk encryption or file-level encryption)
 - Memory security: Should explicitly zero embeddings, prevent swapping
 - Model integrity: Should verify checksum before loading
 - Access controls: OS-level permissions sufficient
-- Third-party access: Requires Article 28 agreement with cloud provider
+- Third-party access: Requires Article 28 agreement with cloud provider (only in a cloud deployment)
 
 #### 4. Bias and Fairness
 
@@ -237,17 +237,17 @@
 - **Status**: No validation dataset, no bias quantification. Violates fairness principle (ACM Code 1.4, NIST AI Risk Framework)
 
 **B. Clustering Bias**:
-- **Algorithm** (line 1447-1448): K-means on L2-normalized embeddings, Euclidean distance in 512-dimensional space, 5 random seeds [42, 123, 456, 789, 999], selects best by inertia (within-cluster sum of squares)
+- **Algorithm** (`compute_word_speakers()`): K-means on L2-normalized embeddings, Euclidean distance in 512-dimensional space, 200 initializations per run (best kept by inertia, within-cluster sum of squares); seeds [42, 123, 456, 789, 999] are tried in order until one gives exactly K clusters
 - **Assumptions** (may fail in practice):
   - **Spherical Clusters**: Assumes clusters are spherical (equal variance in all directions) - may fail for non-convex speaker distributions
   - **Equal Cluster Sizes**: Assumes clusters have similar sizes - may fail if speakers have unequal speaking time (e.g., speaker A speaks 80% of time, speaker B speaks 20%)
   - **Linear Separability**: Assumes clusters are linearly separable - may fail for overlapping speaker embeddings
 - **Bias Sources**:
-  - **Initialization Bias**: Random centroids may favor certain speakers - mitigated by testing 5 seeds, but residual bias possible
+  - **Initialization Bias**: Random centroids may favor certain speakers - mitigated by 200 initializations per run (n_init=200), but residual bias possible
   - **Cluster Size Bias**: K-means favors equal-sized clusters - if speaker A speaks 80% of time, may incorrectly split speaker A into 2 clusters or merge speakers B and C
   - **Distance Metric Bias**: Euclidean distance assumes all 512 dimensions equally important - may not reflect actual importance of voice characteristics
   - **Non-Convex Cluster Bias**: Variable-pitch speakers (high pitch in questions, low pitch in statements) may form non-convex clusters, causing single speaker to split into multiple clusters
-- **Quantification**: Silhouette score calculated for auto-detection (line 1465-1485), but not used for bias assessment or validation against ground truth
+- **Quantification**: Silhouette score calculated for auto-detection (`compute_word_speakers()`), but not used for bias assessment or validation against ground truth
 - **Status**: Clustering bias not quantified, no validation against ground truth, no bias metrics calculated
 
 **C. Voice Characteristics Bias**:
@@ -268,18 +268,18 @@
   - **Impact**: Estimated +3-5% DER for slow speakers
 - **Overlap Bias**:
   - **Bias Mechanism**: Simultaneous speech (crosstalk) → word chunks contain multiple speakers → embeddings encode mixed voice characteristics → incorrect clustering
-  - **Current Mitigation**: None (word-level chunks may contain overlap if 0.4s padding includes adjacent words from different speakers)
+  - **Current Mitigation**: None (word-level chunks may contain overlap if 0.5s padding includes adjacent words from different speakers)
   - **Impact**: Estimated +20-30% DER for overlapping speech
 
-**D. Confidence Score Bias** (line 1451-1453: `softmax(-distances)`):
+**D. Confidence Score Bias** (`compute_word_speakers()`: `softmax(-distances)`):
 - **Bias Sources**: Noisy embeddings → larger distances → lower confidence; larger clusters → higher confidence; lower-quality embeddings → lower confidence
 - **Impact**: Systematically lower confidence for underrepresented groups (non-English accents, quiet speakers)
 
-**Technical Evidence** (line 1447-1452): K-means clustering, L2 normalization, softmax confidence. No validation, no bias testing. Mitigation: L2 normalization (volume bias), multiple seeds (initialization bias).
+**Technical Evidence** (`compute_word_speakers()`): K-means clustering, L2 normalization, softmax confidence. No validation, no bias testing. Mitigation: L2 normalization (volume bias), multiple initializations (n_init=200, initialization bias).
 
 **Quantitative Assessment** (hypothetical): English DER 5-10%, non-English accents 15-25% (+10-15pp), non-English languages 30-50% (+25-40pp), quiet speakers +5-10pp, variable-pitch +5-10pp, overlap +20-30pp.
 
-**Compliance**: Model/clustering/voice bias not quantified, no bias testing, limited mitigation (L2 norm, multiple seeds only).
+**Compliance**: Model/clustering/voice bias not quantified, no bias testing, limited mitigation (L2 norm, multiple initializations only).
 
 #### 5. Transparency and Explainability
 
@@ -287,17 +287,17 @@
 
 **Explainability Levels**:
 
-**A. Clustering**: K-means (interpretable, distance-based) - can explain assignment (nearest cluster center), cannot explain why clusters at specific locations. Output: speaker + confidence only (line 1417-1420), missing: distances to all clusters.
+**A. Clustering**: K-means (interpretable, distance-based) - can explain assignment (nearest cluster center), cannot explain why clusters at specific locations. Output: speaker + confidence only (`compute_word_speakers()`), missing: distances to all clusters.
 
 **B. Embedding Model**: NeMo Titanet Large (black box) - Pipeline: FFT → spectrogram → conv layers → recurrent layers → attention/encoder → 512-dim embedding. Encodes F0 (85-300 Hz), formants (300-3500 Hz), spectral patterns, prosody, but dimensions not interpretable (learned representations). Architecture not exposed, embeddings not interpretable.
 
-**C. Confidence Score** (line 1451-1453: `softmax(-distances)`): Can explain confidence (distance-based), cannot explain why embedding at specific location. Output: confidence only, missing: distances to all clusters.
+**C. Confidence Score** (`compute_word_speakers()`: `softmax(-distances)`): Can explain confidence (distance-based), cannot explain why embedding at specific location. Output: confidence only, missing: distances to all clusters.
 
-**D. Auto-Detection** (line 1465-1485): Silhouette score optimization, test K=2-6, select best. Can explain selection (highest score), cannot explain threshold (0.003 arbitrary). Output: selected K + score, missing: all K values, confidence metric.
+**D. Auto-Detection** (`compute_word_speakers()`): Silhouette score optimization, test K=2-6, select best. Can explain selection (highest score), cannot explain threshold (0.003 arbitrary). Output: selected K + score, missing: all K values, confidence metric.
 
 **User Understanding - Current vs Required**:
 
-**Current Output** (line 1417-1420): `{speaker: "SPEAKER_00", speaker_conf: 0.85}`
+**Current Output** (`compute_word_speakers()`): `{speaker: "SPEAKER_00", speaker_conf: 0.85}`
 
 **User Questions Not Answered**:
 1. "Why was this word assigned to SPEAKER_00?" → **Missing**: Distance to SPEAKER_00 cluster center (e.g., 0.15) vs other clusters (e.g., SPEAKER_01: 0.32, SPEAKER_02: 0.45)
@@ -361,7 +361,7 @@
 **Technical Limitations**:
 - **Fixed K Limitation**: No validation if K is wrong (e.g., user specifies K=2 but audio has 3 speakers) - system produces K=2 clusters (splits one speaker into 2 clusters, or merges 2 speakers into 1 cluster), cannot detect error (no validation against ground truth)
 - **Auto-Detection Limitation**: No confidence metric for selected K (e.g., auto-detection selects K=2 when true K=3) - system selects K with best silhouette score, but no comparison to alternative K values, no uncertainty indication
-- **Clustering Failure Detection**: No detection if clustering fails (non-convex clusters, unequal sizes) - silhouette score calculated (line 1465-1485) but not used for error detection, no validation if clustering is correct
+- **Clustering Failure Detection**: No detection if clustering fails (non-convex clusters, unequal sizes) - silhouette score calculated (`compute_word_speakers()`) but not used for error detection, no validation if clustering is correct
 
 **Compliance**: No audit trail, no versioning, no error tracking, cannot attribute errors, decisions not documented. Violates GDPR Article 5(2), Article 30.
 
@@ -398,14 +398,14 @@
 - **Reason for Exclusion**: Legal risk is minimal, not relevant to ethical use
 
 **2. Data Retention and Right to Deletion** [EXCLUDED]
-- **Why**: Current implementation deletes temporary files automatically, no persistent storage
-- **Evidence**: `tempfile.TemporaryDirectory()` ensures deletion (line 1394), embeddings not saved
-- **Impact**: GDPR Article 17 (Right to Erasure) is satisfied by default (no data to delete)
-- **Reason for Exclusion**: Technical implementation already addresses requirement
+- **Why**: Current implementation deletes temporary files automatically; embeddings are not stored
+- **Evidence**: `tempfile.TemporaryDirectory()` ensures deletion of temporary files (`compute_word_speakers()`), embeddings not saved; output files (transcripts/, manual_check/, summaries/, dashboard/) do persist
+- **Impact**: GDPR Article 17 (Right to Erasure) still applies to the persisted output files, which must be deleted manually on request
+- **Reason for Exclusion**: Technical implementation addresses temporary data; deleting output files is a manual step
 
 **3. Third-Party Data Sharing** [INCLUDED]
 - **Why**: If cloud services are used, data may be transmitted to third-party providers for processing
-- **Evidence**: Models may be accessed via cloud APIs, audio data may be transmitted to external services depending on deployment
+- **Evidence**: The current code processes audio locally; only model weights are downloaded (Hugging Face / NVIDIA) and YouTube audio is fetched with yt-dlp. Audio would only reach third parties in a cloud deployment
 - **Impact**: GDPR Article 44 (Transfers) applies if data transferred outside EU. Requires appropriate data processing agreements and encryption measures
 - **Source**: GDPR Article 44 (Transfers of personal data to third countries), GDPR Article 28 (Processor)
 - **Compliance Requirements**: If cloud services are used, ensure appropriate data processing agreements, encryption, and compliance with data transfer regulations
@@ -424,8 +424,8 @@
 - **Normalization**: L2 normalization of embeddings (reduces magnitude-based bias)
   - Formula: `emb_normalized = emb / ||emb||_2`
   - Purpose: Equalizes embedding magnitudes (prevents bias toward loud speakers)
-- **Multiple Seeds**: K-means with 5 random seeds [42, 123, 456, 789, 999] (reduces initialization bias)
-  - Method: Tests multiple initializations, selects best by inertia
+- **Multiple Initializations**: K-means with n_init=200; seeds [42, 123, 456, 789, 999] are tried in order until one gives exactly K clusters (reduces initialization bias)
+  - Method: Each run tests 200 initializations and keeps the best by inertia
   - Purpose: Reduces impact of random centroid initialization on clustering
 
 **Gaps**:
@@ -463,13 +463,13 @@
 
 #### 3. Security
 
-**Current State**: Basic security measures, deployment may involve cloud services
+**Current State**: Basic security measures; all processing runs locally (only model downloads use the network)
 
 **Technical Implementation**:
-- **Processing**: Processing may use cloud services or local processing depending on deployment
+- **Processing**: All processing runs locally; no audio is sent to cloud services (the network is only used for model downloads)
 - **Network Transmission**: If cloud services are used, audio data transmitted over network (requires encryption)
 - **Temporary Files**: Auto-deleted after processing (`tempfile.TemporaryDirectory()`)
-- **No Persistence**: Embeddings not saved to disk (only in-memory during clustering)
+- **No Persistence of Embeddings**: Embeddings not saved to disk (only in-memory during clustering); the output files in transcripts/, manual_check/, summaries/ and dashboard/ do persist
 
 **Gaps**:
 - **Network Encryption**: If cloud services are used, ensure encryption for all data transmission
@@ -529,13 +529,13 @@
 **Assumed Company Policies** (for assessment purposes):
 
 **1. Data Minimization**:
-- Processes only necessary audio chunks (word + 0.4s padding)
+- Processes only necessary audio chunks (word + 0.5s padding)
 - Deletes temporary files immediately after use
 - No persistent storage of embeddings or audio chunks
 
 **2. Privacy by Design**:
 - Anonymous speaker labels (SPEAKER_00, not names)
-- Cloud services used (requires appropriate security measures, TLS/SSL encryption, Article 28 data processing agreement)
+- Local processing, no cloud services (a cloud deployment would require TLS/SSL encryption and an Article 28 data processing agreement)
 - Gap: No encryption at rest for temporary files (requires OS-level encryption)
 
 **3. Transparency**:
@@ -625,7 +625,7 @@
 NeMo Titanet model trained on English-speaking datasets. When processing non-English accents or languages, embedding quality degrades, leading to incorrect speaker assignments.
 
 **Technical Evidence**:
-- Model: `EncDecSpeakerLabelModel.from_pretrained("titanet_large")` (line 3299)
+- Model: `EncDecSpeakerLabelModel.from_pretrained("titanet_large")` (in `get_speaker_model()`)
 - Training data: Not specified, but NeMo documentation indicates English focus
 - Impact: Lower-quality embeddings → worse clustering → incorrect speaker labels
 - Measurement: No validation dataset to quantify bias magnitude
@@ -674,7 +674,7 @@ def test_bias(validation_dataset: Dict[str, List[Dict]]):
 Users receive speaker labels (SPEAKER_00, SPEAKER_01) and confidence scores (0.85), but cannot understand why a word was assigned to a specific speaker. Embedding model (Titanet) is black box, clustering rationale is not explained.
 
 **Technical Evidence**:
-- Output format: `{speaker: "SPEAKER_00", speaker_conf: 0.85}` (line 1417: `emb_vec = embs.squeeze().detach().cpu().numpy()`)
+- Output format: `{speaker: "SPEAKER_00", speaker_conf: 0.85}` (`compute_word_speakers()`)
 - No explanation: Assignment based on nearest cluster center, but cluster centers are not interpretable
 - Black box: Titanet embedding extraction not exposed (512-dimensional vector, no semantic meaning)
 
@@ -712,11 +712,11 @@ def compute_word_speakers_with_explanation(...):
 #### Problem 3: Privacy Risk from Embedding Storage
 
 **Problem Description**:
-512-dimensional embeddings stored in memory during clustering (line 1446: `X = np.stack(embeddings, axis=0)`). If system compromised, embeddings could be extracted and potentially used for speaker identification (even though system uses anonymous labels).
+512-dimensional embeddings stored in memory during clustering (`X = np.stack(embeddings, axis=0)` in `compute_word_speakers()`). If system compromised, embeddings could be extracted and potentially used for speaker identification (even though system uses anonymous labels).
 
 **Technical Evidence**:
-- Embeddings in RAM: `embeddings = []` list accumulates 512-dim vectors (line 1375)
-- Stacked matrix: `X = np.stack(embeddings, axis=0)` creates `(num_words, 512)` matrix in RAM (line 1446)
+- Embeddings in RAM: `embeddings = []` list accumulates 512-dim vectors (in `compute_word_speakers()`)
+- Stacked matrix: `X = np.stack(embeddings, axis=0)` creates `(num_words, 512)` matrix in RAM (in `compute_word_speakers()`)
 - Memory lifespan: Embeddings remain in RAM until clustering completes (~145-580s for 289 words on CPU)
 - No encryption: RAM not encrypted (if system compromised, memory dump exposes embeddings)
 
@@ -759,8 +759,8 @@ if torch.cuda.is_available():
 Auto-detection selects speaker count (K) using silhouette score, but provides no confidence metric for selection quality. If auto-detection selects wrong K (e.g., K=2 when true K=3), user has no indication selection is incorrect.
 
 **Technical Evidence**:
-- Auto-detection: Tests K=2 to K=6, selects K with best silhouette score (line 1465-1485)
-- Threshold: Requires >0.003 improvement to change K (arbitrary threshold, line 1476)
+- Auto-detection: Tests K=2 to K=6, selects K with best silhouette score (`compute_word_speakers()`)
+- Threshold: Requires >0.003 improvement to change K (arbitrary threshold in `compute_word_speakers()`)
 - No confidence: Selected K has silhouette score, but no comparison to alternative K values
 - Example: If K=2 has silhouette=0.05 and K=3 has silhouette=0.048 (difference < 0.003), system selects K=2 even if K=3 is correct
 
@@ -825,7 +825,7 @@ GDPR Article 22 requires right to explanation for automated decisions. European 
 GDPR Article 4(14) defines biometric data as "personal data resulting from specific technical processing relating to the physical, physiological or behavioral characteristics of a natural person". Voice characteristics qualify as biometric data. Current implementation extracts 512-dimensional embeddings representing voice characteristics, potentially qualifying as biometric data processing.
 
 **Technical Evidence**:
-- Embedding extraction: `spk_model.get_embedding(chunk_file)` produces 512-dimensional vector representing voice characteristics (line 1416)
+- Embedding extraction: `spk_model.get_embedding(chunk_file)` produces 512-dimensional vector representing voice characteristics (in `compute_word_speakers()`)
 - Purpose: Speaker diarization (distinguishing speakers, not identifying individuals)
 - Storage: Embeddings in RAM during clustering, deleted after use
 
@@ -847,19 +847,19 @@ GDPR Article 4(14) defines biometric data as "personal data resulting from speci
 #### Problem 3: Data Minimization Violation (Temporary Files)
 
 **Problem Description**:
-GDPR Article 5(1)(c) requires data minimization ("adequate, relevant and limited to what is necessary"). Current implementation creates temporary audio chunks (word + 0.4s padding) for each word. Padding (0.4s) extends beyond word boundaries, potentially processing audio not necessary for speaker assignment.
+GDPR Article 5(1)(c) requires data minimization ("adequate, relevant and limited to what is necessary"). Current implementation creates temporary audio chunks (word + 0.5s padding) for each word. Padding (0.5s) extends beyond word boundaries, potentially processing audio not necessary for speaker assignment.
 
 **Technical Evidence**:
-- **Audio Enhancement**: Preprocessing applied before chunk extraction (line 4127: `enhance_audio(wav_temp, wav)`) - volume normalization, noise reduction, frequency filtering
-- Padding: `padding = 0.4` seconds before/after each word (line 1409)
-- Chunk creation: `chunk_start = max(0, w_start - 0.4)`, `chunk_end = w_end + 0.4` (line 1410-1411)
+- **Audio Enhancement**: Preprocessing applied before chunk extraction (`enhance_audio(wav_temp, wav)` in `process_item()`) - volume normalization, noise reduction, frequency filtering
+- Padding: `padding = 0.5` seconds before/after each word (in `compute_word_speakers()`)
+- Chunk creation: `chunk_start = max(0, w_start - padding)`, `chunk_end = w_end + padding` (padding = 0.5)
 - Purpose: Context for speaker embedding (minimum audio length for Titanet model)
-- Excess: 0.4s padding may include audio from adjacent words (not strictly necessary)
+- Excess: 0.5s padding may include audio from adjacent words (not strictly necessary)
 - **Audio Enhancement Justification**: Enhancement improves embedding quality (cleaner audio produces more consistent embeddings), but filters may remove frequency content outside speech range (high-pass 120 Hz, low-pass 7000 Hz) - potential data minimization concern if filters remove voice characteristics that could aid speaker discrimination
 
 **Legal Analysis**:
 - GDPR Article 5(1)(c): Data minimization requires processing only necessary data
-- Current: 0.4s padding necessary for model input (Titanet requires minimum audio length)
+- Current: 0.5s padding necessary for model input (Titanet requires minimum audio length)
 - Excess: Padding may include adjacent words (not strictly necessary, but required for model performance)
 
 **Compliance Status**:
@@ -868,7 +868,7 @@ GDPR Article 5(1)(c) requires data minimization ("adequate, relevant and limited
 - Optimization: Could reduce padding if model accepts shorter audio
 
 **Advice**:
-1. **Immediate**: Document justification: "0.4s padding required for Titanet model input (minimum audio length)"
+1. **Immediate**: Document justification: "0.5s padding required for Titanet model input (minimum audio length)"
 2. **Short-term**: Test if shorter padding (0.3s) maintains accuracy, reduce if possible
 3. **Long-term**: Use model that accepts shorter audio chunks (reduce padding requirement)
 
@@ -908,10 +908,10 @@ GDPR Article 5(1)(c) requires data minimization ("adequate, relevant and limited
 - Ethical and legal assessment (this document)
 
 **Technical Decisions**:
-- Chose word-level over sentence-level diarization (reduces error rate from 43% to 0% in multi-speaker segments)
+- Chose word-level over sentence-level diarization (intended to reduce errors in multi-speaker segments; not formally evaluated)
 - Used Faster-Whisper for word-level timestamp extraction (provides punctuation and capitalization, no separate punctuation restoration needed)
 - Implemented CPU-only processing for speaker diarization (sequential, no batching) due to file-based I/O constraints (NeMo `get_embedding()` accepts file path string, not tensor batch)
-- Used K-means clustering with fixed K (required for accurate results, uses 5 random seeds, selects best by inertia) and auto-detection (not accurate, reserved for future development)
+- Used K-means clustering with fixed K (required for accurate results, tries up to 5 random seeds until one gives K clusters) and auto-detection (not accurate, reserved for future development)
 - Selected NeMo Titanet model for speaker embeddings (512-dimensional vectors, pre-trained on English datasets)
 
 **Ethical Considerations**:

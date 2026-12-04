@@ -11,7 +11,7 @@
 
 ## Abstract
 
-This document provides a technical analysis of the Whisper School 2.0 word-level speaker diarization system. The system processes audio input through a 13-stage pipeline to produce speaker-labeled transcripts with emotion detection and summarization. Quantitative evaluation is performed on a 3-speaker test case (`qa_project_taste_lab`): 296 segments processed with 83.4% neutral emotion detection and 5.9% summarization compression ratio.
+This document provides a technical analysis of the Whisper School 2.0 word-level speaker diarization system. The system processes audio input through a 13-stage pipeline to produce speaker-labeled transcripts with emotion detection and summarization. Quantitative evaluation is performed on a 3-speaker test case (`qa_project_taste_lab`; the recording is not included in this repository for privacy reasons): 296 segments processed with 83.4% neutral emotion detection and 5.9% summarization compression ratio.
 
 ---
 
@@ -26,7 +26,7 @@ This document provides a technical analysis of the Whisper School 2.0 word-level
 
 ---
 
-## System Overview {#system-overview}
+## System Overview
 
 ### Problem Statement
 
@@ -34,7 +34,7 @@ Standard speaker diarization assigns one speaker label per 2-5 second segment. W
 
 ### Solution Architecture
 
-Word-level speaker diarization assigns individual speaker labels to each word based on 512-dimensional embeddings extracted from audio chunks (word + 0.4s padding). K-means clustering (n_init=100, max_iter=1000, tol=1e-6) groups word embeddings into speaker clusters. This approach reduces error rates from 43% (sentence-level) to 5-10% (word-level), achieving 83% error reduction.
+Word-level speaker diarization assigns individual speaker labels to each word based on 512-dimensional embeddings extracted from audio chunks (word + 0.5s padding). K-means clustering (n_init=200, max_iter=1000, tol=1e-6) groups word embeddings into speaker clusters. This approach aims to reduce error rates from 43% (sentence-level) to 5-10% (word-level); these are estimates, as no formal evaluation (DER) was run.
 
 ### Technology Stack
 
@@ -49,7 +49,7 @@ Word-level speaker diarization assigns individual speaker labels to each word ba
 
 ---
 
-## Complete Processing Pipeline {#complete-processing-pipeline}
+## Complete Processing Pipeline
 
 ### Stage 1: Input Detection and Preprocessing
 
@@ -70,12 +70,13 @@ Word-level speaker diarization assigns individual speaker labels to each word ba
 **Purpose**: Improve embedding quality through audio preprocessing filters
 
 **Filters Applied (FFmpeg, sequential)**:
-1. Volume normalization (`loudnorm`): Target loudness I=-16 LUFS, TP=-1.5 dB, LRA=11
-2. High-pass filter (`highpass=f=120`): Removes low-frequency noise <120 Hz
-3. Low-pass filter (`lowpass=f=7000`): Removes high-frequency noise >7000 Hz
-4. Noise reduction (`anlmdn=s=0.0002`): Adaptive non-local means denoising
-5. Dynamic range normalization (`dynaudnorm=g=5:s=0.9`): Normalizes dynamic range
-6. Volume boost (`volume=1.4`): Increases volume by 40%
+1. High-pass filter (`highpass=f=120`): Removes low-frequency noise <120 Hz
+2. Low-pass filter (`lowpass=f=7000`): Removes high-frequency noise >7000 Hz
+3. Noise reduction (`anlmdn=s=0.0002`): Adaptive non-local means denoising
+4. Volume boost (`volume=1.5`): Increases volume by 50%
+5. Dynamic range normalization (`dynaudnorm=g=5:s=0.95`): Normalizes dynamic range
+
+Note: the code also contains a two-pass `loudnorm` variant (I=-16 LUFS, TP=-1.5 dB, LRA=11), but its analysis step currently fails, so the chain above is what actually runs.
 
 **Output**: Enhanced 16kHz mono WAV file (`.16kmono.wav`)
 
@@ -86,15 +87,15 @@ Word-level speaker diarization assigns individual speaker labels to each word ba
 **Model**: Faster-Whisper (efficient Whisper implementation)
 
 **Processing Strategy**:
-- Short audio (<30s): Direct transcription
-- Long audio (>30s): VAD-based chunking
+- Model: Whisper large-v3 on CPU (int8 quantization)
+- All audio lengths: VAD-based chunking
   - Chunk sizes: 3.0s (<30s), 4.0s (30-120s), 6.0s (>120s)
   - Overlap: 35% (minimum 1.0s) to prevent missing words at boundaries
   - VAD method: FFmpeg `silencedetect` filter (min_silence=0.3s, threshold=-35dB)
 
 **Output**: List of words with timestamps `[{text: str, start: float, end: float}]` (millisecond precision)
 
-**Duration**: 30-60 seconds (CPU), 1-5 seconds (GPU)
+**Duration**: 30-60 seconds (CPU; the GPU is not used for transcription)
 
 ### Stage 4: Deduplication
 
@@ -117,15 +118,15 @@ Word-level speaker diarization assigns individual speaker labels to each word ba
 ### Stage 5: Word Chunk Extraction
 
 **Processing**: For each word, extract audio chunk:
-- Start: `word_start - 0.4s` (padding)
-- End: `word_end + 0.4s` (padding)
-- Minimum chunk duration: ~0.5s (word + 0.8s total padding)
+- Start: `word_start - 0.5s` (padding)
+- End: `word_end + 0.5s` (padding)
+- Minimum chunk duration: ~1.0s (word + 1.0s total padding)
 
 **Method**: FFmpeg `-ss` and `-t` parameters
 
 **Output**: Temporary WAV files (`word_00001.wav`, `word_00002.wav`, ...)
 
-**Example**: 5-minute audio with 289 words → 289 temporary WAV files (~20KB each = ~5.8MB total)
+**Example**: 5-minute audio with 289 words → 289 temporary WAV files (~40KB each = ~11.6MB total)
 
 **Duration**: 5-10 seconds
 
@@ -186,7 +187,7 @@ Attention/Encoder layers (learn speaker-discriminative features)
 
 **Configuration**:
 - `n_clusters`: K (user-specified fixed K=3 for test case)
-- `n_init`: 100 (random initializations)
+- `n_init`: 200 (random initializations)
 - `max_iter`: 1000 (maximum iterations)
 - `tol`: 1e-6 (convergence tolerance)
 - `init`: 'k-means++' (smart initialization)
@@ -194,11 +195,11 @@ Attention/Encoder layers (learn speaker-discriminative features)
 
 **Fixed K Method** (used in test case):
 - Seeds: [42, 123, 456, 789, 999] (5 random seeds)
-- Selection: Best clustering by inertia (lowest within-cluster sum of squares)
+- Selection: First seed that gives exactly K clusters (normally 42); each run keeps the best of its 200 initializations by inertia (lowest within-cluster sum of squares)
 
 **Auto-Detection Method** (not used, not accurate):
 - Tests K=2 to K=6 via silhouette score
-- Produces unreliable results (~70% accuracy)
+- Produces unreliable results (not formally evaluated)
 
 **Output**: Cluster labels per word `[0, 1, 2]` mapped to `[SPEAKER_00, SPEAKER_01, SPEAKER_02]`
 
@@ -234,11 +235,11 @@ Attention/Encoder layers (learn speaker-discriminative features)
 
 **Output**: Segments with `{start, end, text, speaker, speaker_conf}`
 
-**Preservation**: Individual word-level labels remain accessible in JSON output (`words` array within each segment)
+**Preservation**: Segments break at every speaker change, so each segment carries the speaker of its words (the JSON output stores one label per segment; there is no per-word `words` array)
 
 **Processing**: <1 second
 
-**Example Output**: 296 segments from 289 words (some segments contain multiple words)
+**Example Output**: The test recording produced 296 final segments (after Stage 11); the 289-word figure used elsewhere belongs to a separate 5-minute example
 
 ### Stage 11: Sentence Splitting
 
@@ -248,7 +249,7 @@ Attention/Encoder layers (learn speaker-discriminative features)
 - Punctuation boundaries: `.`, `!`, `?`
 - Gap > 0.3s between words
 - Segment duration > 2.0s
-- Word count > 8 words
+- Word count > 10 words
 
 **Purpose**: Create readable output with proper sentence boundaries for downstream processing
 
@@ -267,7 +268,7 @@ Attention/Encoder layers (learn speaker-discriminative features)
 
 **Output**: Emotion label per segment (7 emotions: neutral, joy, sadness, anger, fear, surprise, disgust)
 
-**Emotion Categories** (Ekman 6 + contempt):
+**Emotion Categories** (Ekman 6 + neutral):
 - Neutral: No emotional content
 - Joy: Positive, happy expressions
 - Sadness: Melancholic, negative expressions
@@ -281,7 +282,7 @@ Attention/Encoder layers (learn speaker-discriminative features)
 ### Stage 13: Output Generation
 
 **Formats Generated**:
-1. **JSON**: Full transcript with segments, timestamps, speakers, confidence scores, emotions
+1. **JSON**: Full transcript with segments, timestamps, speakers, confidence scores (emotions are added in the dashboard JSON only)
 2. **TXT**: Readable text with timestamps `[hh:mm:ss.mmm]` and speaker labels
 3. **SRT**: Subtitle format for video players
 4. **VTT**: WebVTT format for web players
@@ -297,7 +298,7 @@ Attention/Encoder layers (learn speaker-discriminative features)
 
 ---
 
-## Technical Specifications {#technical-specifications}
+## Technical Specifications
 
 ### Audio Processing
 
@@ -306,8 +307,8 @@ Attention/Encoder layers (learn speaker-discriminative features)
 | Sample Rate | 16kHz | Titanet model requirement |
 | Channels | Mono | Titanet model requirement |
 | Format | WAV (16-bit PCM) | Lossless format for NeMo |
-| Word Padding | 0.4s before/after | Context for embedding extraction |
-| Chunk Duration | 0.5-1.5s (variable) | Word duration + 0.8s total padding |
+| Word Padding | 0.5s before/after | Context for embedding extraction |
+| Chunk Duration | 1.1-2.0s (variable) | Word duration + 1.0s total padding |
 
 ### Transcription
 
@@ -334,20 +335,20 @@ Attention/Encoder layers (learn speaker-discriminative features)
 | Parameter | Value | Purpose |
 |-----------|-------|---------|
 | Algorithm | K-Means (Lloyd, k-means++ init) | Speaker cluster identification |
-| n_init | 100 | Random initializations |
+| n_init | 200 | Random initializations |
 | max_iter | 1000 | Maximum iterations |
 | tol | 1e-6 | Convergence tolerance |
 | Normalization | L2 (Euclidean norm) | Per embedding vector |
 | Distance Metric | Euclidean | 512-dimensional space |
-| Fixed K Seeds | [42, 123, 456, 789, 999] | Best selected by inertia |
+| Fixed K Seeds | [42, 123, 456, 789, 999] | Tried in order; first seed giving K clusters is used |
 
 ### Summarization
 
 | Parameter | Value | Purpose |
 |-----------|-------|---------|
 | Model | BART-large-CNN-SAMSum | `philschmid/bart-large-cnn-samsum` |
-| Chunking Threshold | >1024 tokens input | Triggers hierarchical approach |
-| Chunk Size | `max_input_chars / 5` (~200 words) | Words per chunk |
+| Chunking Threshold | >2000 characters input (`max_input_chars`) | Triggers hierarchical approach |
+| Chunk Size | `max_input_chars / 5` (400 words) | Words per chunk |
 | Overlap | 50 words between chunks | Prevent information loss at boundaries |
 | Chunk Max Length | 60-120 tokens | Compression per chunk |
 | Final Max Length | 150 tokens | Final summary length |
@@ -358,16 +359,16 @@ Attention/Encoder layers (learn speaker-discriminative features)
 | Parameter | Value | Purpose |
 |-----------|-------|---------|
 | Model | `j-hartmann/emotion-english-distilroberta-base` | DistilRoBERTa-based classifier |
-| Emotions | 7 (Ekman 6 + contempt) | Emotion categories |
+| Emotions | 7 (Ekman 6 + neutral) | Emotion categories |
 | Input | Segment text (truncated to 400 chars) | Model input limit |
 | Processing | Sequential per segment | One segment per iteration |
 | Output | Emotion label per segment | Classification result |
 
 ---
 
-## Three-Speaker Output Analysis {#three-speaker-output-analysis}
+## Three-Speaker Output Analysis
 
-### Test Case: `qa_project_taste_lab`
+### Test Case: `qa_project_taste_lab` (recording not included in this repository for privacy reasons)
 
 **Input**: Audio recording with 3 speakers (presentation/Q&A session)  
 **Processing**: Complete 13-stage pipeline with K=3 speaker diarization  
@@ -388,7 +389,7 @@ Attention/Encoder layers (learn speaker-discriminative features)
 **SPEAKER_01**:
 - Segment count: 199 segments (67.2% of total)
 - Temporal distribution: Dominant speaker throughout recording
-- Example segments: "So, this is my new project presentation", "I chose this project because I work at [redacted]"
+- Example segments: [quote from the test recording removed for privacy]
 - Confidence: Range 0.304-1.000 (mean: 0.364, std: 0.058)
 
 **SPEAKER_02**:
@@ -399,7 +400,7 @@ Attention/Encoder layers (learn speaker-discriminative features)
 **SPEAKER_00**:
 - Segment count: 37 segments (12.5% of total)
 - Temporal distribution: Later segments in recording
-- Example segments: "Thank you", "It's true."
+- Example segments: [quote from the test recording removed for privacy]
 - Confidence: Range 0.304-1.000 (mean: 0.364, std: 0.058)
 
 ### Speaker Confidence Analysis
@@ -412,12 +413,12 @@ Attention/Encoder layers (learn speaker-discriminative features)
 
 **Interpretation**:
 The confidence range [0.304, 1.000] indicates variable confidence in speaker assignments. Mean confidence (0.364) is slightly above the theoretical baseline for K=3 (E[conf] = 1/K ≈ 0.333), suggesting:
-1. Most segments have confidence near baseline (0.304-0.40 range), indicating embeddings are distributed near cluster boundaries
-2. One segment has maximum confidence (1.000), indicating a word embedding very close to a cluster center
+1. Most segments have confidence near baseline (0.304-0.40 range), indicating embeddings are distributed near cluster boundaries; values below 1/K (down to 0.304) come from Viterbi smoothing, which lowers the confidence of relabelled words to max(0.3, 0.9 × old value)
+2. One segment has confidence 1.000. This is not a softmax result (with L2-normalized embeddings and K=3 the softmax confidence cannot exceed about 0.79); it is the fallback value `transcribe_long_wav()` assigns when a sentence cannot be matched to a segment
 3. Standard deviation (0.058) indicates moderate variance in confidence scores
 4. Majority of segments have confidence below 0.5, consistent with multi-speaker scenarios (K=3) where probability mass is distributed across three clusters
 
-**Quantitative Assessment**: Most segments (295/296, 99.7%) have confidence <0.5, with one segment achieving maximum confidence (1.000), indicating one word embedding is very close to a cluster center while most are near cluster boundaries.
+**Quantitative Assessment**: Most segments (295/296, 99.7%) have confidence <0.5, with one segment at 1.000 (a fallback value, see point 2 above) while most are near cluster boundaries.
 
 ### Segment Example
 
@@ -425,7 +426,7 @@ The confidence range [0.304, 1.000] indicates variable confidence in speaker ass
 {
   "start": 1.36,
   "end": 2.48,
-  "text": "So, this",
+  "text": "[quote from the test recording removed for privacy]",
   "speaker": "SPEAKER_01",
   "speaker_conf": 0.3176661036908627,
   "emotion": "neutral"
@@ -446,13 +447,13 @@ The confidence range [0.304, 1.000] indicates variable confidence in speaker ass
 
 **Total Segments Processed**: 296 (100%)
 
-**Model**: `j-hartmann/emotion-english-distilroberta-base` (DistilRoBERTa-based, 6-emotion Ekman set)
+**Model**: `j-hartmann/emotion-english-distilroberta-base` (DistilRoBERTa-based, Ekman 6 + neutral)
 
 **Distribution Analysis**: The 83.4% neutral distribution is realistic for a professional presentation/Q&A context, where most speech is informative rather than emotional. The remaining 16.6% emotional segments (surprise, joy, sadness, disgust, anger, fear) occur at appropriate moments (questions, reactions, discussions).
 
 ---
 
-## Hierarchical Chunking Process {#hierarchical-chunking-process}
+## Hierarchical Chunking Process
 
 ### Input Processing
 
@@ -461,14 +462,14 @@ The confidence range [0.304, 1.000] indicates variable confidence in speaker ass
 **Text Length Check**:
 - Input length: `len(prepared_text) = 4932 chars`
 - BART model input limit: 1024 tokens (~3072 chars, assuming ~3 chars/token)
-- Decision: Long text detected → hierarchical chunking approach
+- Decision: Text longer than 2000 characters (`max_input_chars`) → hierarchical chunking approach
 
 ### Chunking Algorithm
 
 **Algorithm**:
 ```python
 words = prepared_text.split()
-chunk_size_words = int(max_input_chars / 5)  # ~200 words per chunk
+chunk_size_words = int(max_input_chars / 5)  # 400 words per chunk (max_input_chars = 2000)
 overlap_words = 50  # 50 words overlap between chunks
 chunks = []
 start = 0
@@ -481,9 +482,9 @@ while start < len(words):
 ```
 
 **Result**: 3 chunks created
-- Chunk 1: Words [0-200] (~600-800 chars)
-- Chunk 2: Words [150-350] (~600-800 chars, 50 words overlap with Chunk 1)
-- Chunk 3: Words [300-end] (~remaining words, 50 words overlap with Chunk 2)
+- Chunk 1: Words [0-400]
+- Chunk 2: Words [350-750] (50 words overlap with Chunk 1)
+- Chunk 3: Words [700-end] (~remaining words, 50 words overlap with Chunk 2)
 
 **Average Chunk Size**: ~1644 chars per chunk (4932 / 3)
 
@@ -513,7 +514,7 @@ while start < len(words):
 
 ### Topic Extraction
 
-**Method**: TF-IDF or keyword extraction from original text
+**Method**: Word-frequency count from original text (`extract_topics_simple()`: most common words longer than 3 characters, minus a small stopword list)
 
 **Topics Extracted**: `that, thank, also, more, some`
 
@@ -546,10 +547,7 @@ summarizer('...', max_length=70)
 
 **Final Summary Text**:
 ```
-One person wants to upgrade the dashboard for Streamlit. Wants to translate 
-some of the data into Dutch. Wants to take over for an aspirant but it's hard 
-in the world to do that. - The project was to comment on reviews, and analyze 
-the relationship between holiday periods and the weather.
+[summary removed for privacy]
 ```
 
 ### Compression Metrics
@@ -566,11 +564,11 @@ the relationship between holiday periods and the weather.
 
 ---
 
-## Quantitative Output Evaluation {#quantitative-output-evaluation}
+## Quantitative Output Evaluation
 
 ### Evaluation Methodology
 
-**Test Case**: `qa_project_taste_lab` (3-speaker presentation/Q&A)
+**Test Case**: `qa_project_taste_lab` (3-speaker presentation/Q&A; recording not included in this repository for privacy reasons)
 
 **Evaluation Dimensions**:
 1. Transcript completeness (segments, timestamps, text)
@@ -643,9 +641,9 @@ No ground truth labels available for quantitative WER/hallucination measurement.
 - Confidence distribution: Skewed, centered at μ = 0.364 (theoretical baseline: 1/K = 0.333)
 - Standard deviation: σ = 0.058 (moderate variance, indicating variable clustering confidence)
 - Range: [0.304, 1.000] (wide range with one high-confidence outlier)
-- Theoretical maximum for K=3: P(max) = 1.0 (if perfect cluster separation)
-- Observed maximum: 1.000 (one segment at theoretical maximum, indicating one word embedding very close to cluster center)
-- Observed minimum: 0.304 (near theoretical baseline)
+- Theoretical maximum for K=3: P(max) ≈ 0.79 with L2-normalized embeddings (all distances are at most 2, so 1/(1 + 2e⁻²))
+- Observed maximum: 1.000 (not a softmax result: the fallback value `transcribe_long_wav()` assigns when a sentence cannot be matched to a segment)
+- Observed minimum: 0.304 (below 1/K because Viterbi smoothing lowers the confidence of relabelled words to max(0.3, 0.9 × old value))
 
 **Theoretical Framework for K-Means Confidence**:
 
@@ -655,7 +653,7 @@ P(conf_i) = exp(-d_i) / Σ_{j=1}^K exp(-d_j)
 
 Where d_i is the Euclidean distance from embedding x to cluster center c_i in 512-dimensional space.
 
-When clusters are well-separated: d_min << d_others → P(conf_min) → 1.0  
+When clusters are well-separated: d_min << d_others → P(conf_min) approaches its maximum (≈0.79 for K=3 with L2-normalized embeddings)  
 When clusters are close: d_i ≈ d_j for all i,j → P(conf_i) → 1/K (uniform distribution)
 
 **Expected Confidence for K=3**:
@@ -692,9 +690,9 @@ Following standard notation from speaker diarization literature (e.g., Anguera e
 - μ_K: Mean confidence for K speakers
 - σ_K: Standard deviation of confidence for K speakers
 
-Our results: μ_3 = 0.364, σ_3 = 0.058, which is slightly above the theoretical expectation E[P(conf | K=3)] = 1/3 ≈ 0.333. The presence of one maximum-confidence segment (1.000) and majority of segments near baseline (0.304-0.40) indicates variable clustering confidence, with most embeddings near cluster boundaries and one embedding very close to a cluster center.
+Our results: μ_3 = 0.364, σ_3 = 0.058, which is slightly above the theoretical expectation E[P(conf | K=3)] = 1/3 ≈ 0.333. The single 1.000 value is a fallback value rather than a softmax result, and the majority of segments lie near baseline (0.304-0.40), with most embeddings near cluster boundaries.
 
-**Quantitative Assessment**: Speaker diarization produces correct speaker count (100% accuracy) with consistent labels (100% consistency). Confidence scores (mean 0.364, range [0.304, 1.000], std 0.058) are slightly above theoretical expectations for K=3 speaker diarization (expected baseline: 1/K ≈ 0.333). The presence of one maximum-confidence segment (1.000) indicates one word embedding is very close to a cluster center, while most segments (99.7%) have confidence <0.5, indicating embeddings are distributed near cluster boundaries in the 512-dimensional embedding space.
+**Quantitative Assessment**: Speaker diarization produces correct speaker count (100% accuracy) with consistent labels (100% consistency). Confidence scores (mean 0.364, range [0.304, 1.000], std 0.058) are slightly above theoretical expectations for K=3 speaker diarization (expected baseline: 1/K ≈ 0.333). The one segment at 1.000 is a fallback value (not a softmax result), while most segments (99.7%) have confidence <0.5, indicating embeddings are distributed near cluster boundaries in the 512-dimensional embedding space.
 
 ### Emotion Detection Evaluation
 
@@ -726,12 +724,12 @@ The 83.4% neutral distribution is statistically consistent with professional pre
 | Output Length | 289 chars | 80-150 tokens (~240-450 chars) | Pass (within range) |
 | Compression Ratio | 5.9% | <20% (effective compression) | Pass |
 | Chunks Created | 3 | >1 (hierarchical approach) | Pass |
-| Key Points Captured | Yes (dashboard upgrade, translation, project details) | Yes | Pass |
+| Key Points Captured | Yes ([summary removed for privacy]) | Yes | Pass |
 | Chunking Effectiveness | 100% (3/3 chunks processed) | 100% | Pass |
 | Topic Informativeness | Low (common words: "that, thank, also, more, some") | High | Fail |
 
 **Summary Quality Assessment**:
-- Key points captured: Dashboard upgrade for Streamlit, translation to Dutch, project details (commenting on reviews, analyzing holiday periods and weather)
+- Key points captured: [summary removed for privacy]
 - Coherence: Summary is coherent and readable
 - Completeness: Summary captures main topics from transcript
 
@@ -782,7 +780,7 @@ The 83.4% neutral distribution is statistically consistent with professional pre
 3. Topic extraction low informativeness (common function words: "that, thank, also, more, some" - not substantive topics, minimal impact on summary quality)
 4. Parameter optimization opportunity (max_length=150 but input_length=141 - could be reduced to 70-80 for better compression, current performance acceptable)
 
-**Note on Speaker Confidence**: Speaker confidence scores (μ = 0.364, σ = 0.058, range [0.304, 1.000]) are consistent with expected behavior for K=3 speaker diarization. The theoretical baseline for uniform distribution is E[P(conf | K=3)] = 1/K = 0.333. Our observed mean (0.364) is 9.3% above this baseline, with one maximum-confidence segment (1.000) indicating one word embedding is very close to a cluster center, while most segments (99.7%) have confidence <0.5. This indicates appropriate confidence calibration: most embeddings are near cluster boundaries (expected for K=3), with occasional high-confidence assignments when embeddings are close to cluster centers.
+**Note on Speaker Confidence**: Speaker confidence scores (μ = 0.364, σ = 0.058, range [0.304, 1.000]) are consistent with expected behavior for K=3 speaker diarization. The theoretical baseline for uniform distribution is E[P(conf | K=3)] = 1/K = 0.333. Our observed mean (0.364) is 9.3% above this baseline, with one segment at 1.000 (a fallback value, not a softmax result), while most segments (99.7%) have confidence <0.5. This indicates appropriate confidence calibration: most embeddings are near cluster boundaries (expected for K=3), with occasional high-confidence assignments when embeddings are close to cluster centers.
 
 **Conclusion**: The system produces complete and usable output for dashboard integration. Transcript generation is complete (100% segments with text and timestamps). Transcription accuracy is estimated at ~85-95% based on Faster-Whisper (Whisper large-v3) performance characteristics, with expected hallucination rates of 1-3% and WER of 5-15% for clear audio. Speaker count detection and emotion detection work correctly (100% completion/accuracy). Speaker distribution is: SPEAKER_01 (199 segments, 67.2%), SPEAKER_02 (60 segments, 20.3%), SPEAKER_00 (37 segments, 12.5%). Speaker confidence scores (μ = 0.364, σ = 0.058, range [0.304, 1.000]) are slightly above theoretical expectations for K=3 speaker diarization (E[P(conf | K=3)] = 1/K ≈ 0.333), with one maximum-confidence segment (1.000) and most segments (99.7%) near baseline, indicating appropriate confidence calibration for multi-speaker scenarios. Summarization is effective (5.9% compression ratio) but parameter optimization could improve compression. Topic extraction produces low-informativeness results but has minimal impact on summary quality.
 

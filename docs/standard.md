@@ -1,28 +1,34 @@
-# Project Standards: Naming Conventions & Folder Structure
-This document defines the naming conventions and folder structure standards to be followed across the project to ensure consistency, readability, and maintainability of the codebases.
+# Project standards: naming conventions and folder structure
 
-## Naming Conventions
-### General Rules
+These conventions keep the code consistent and easy to read. They apply to code, configuration and new files. Reports, notebooks and other existing documents keep their original names.
+
+## Naming conventions
+
+### General rules
+
 - Use English for all names (files, folders, variables, functions).
 - Be descriptive and consistent.
-- Avoid abbreviations unless widely recognized (e.g., `id`, `url`).
-- Separate words using appropriate case formats depending on context.
+- Avoid abbreviations unless they are widely known (for example `id` or `url`).
+- Separate words with the case format that fits the context.
 
-### Snake Case: `snake_case`
+### snake_case
+
 Use snake_case for:
-- File names: `data_import.py`, `train_model.py`
-- Folder names: `data_processing/`, `model_utils/`
-- Function and variable names: `load_data()`, `emotion_labels`
 
-### Pascal Case: `PascalCase`
-Use PascalCase for:
-- Class names: `TextPreprocessor`, `EmotionClassifier`
+- file names: `data_import.py`, `train_model.py`
+- folder names: `data_processing/`, `model_utils/`
+- function and variable names: `load_data()`, `emotion_labels`
 
-### Camel Case: `camelCase`
-Use camelCase only for:
-- JSON keys (if interacting with external APIs that require it)
+### PascalCase
 
-## Folder Structure
+Use PascalCase for class names: `TextPreprocessor`, `EmotionClassifier`.
+
+### camelCase
+
+Use camelCase only for JSON keys, when an external API requires it.
+
+## Folder structure
+
 ```
 tastelab/
 │
@@ -36,7 +42,7 @@ tastelab/
 │   └── cli/                                        # Video organizer CLI
 │
 ├── dashboard/                                      # TasteLab Dashboard source code
-│   ├── docs/                                       # Dashboard-specific documentation
+│   ├── docs/                                       # Dashboard documentation
 │   ├── static/                                     # Static assets (CSS, images)
 │   └── templates/                                  # HTML templates for Flask
 │
@@ -50,18 +56,19 @@ tastelab/
 │   └── whisper_school_02/                          # Source code and documentation
 │
 ├── .flake8                                         # flake8 configuration
-├── .gitignore                                      # Files to ignore in version control
-├── .pre-commit-config.yaml                         # Pre-commit hooks configuration
+├── .gitignore                                      # Files that git ignores
+├── .pre-commit-config.yaml                         # Pre-commit hooks
 ├── docker_compose.yml                              # Docker Compose configuration for the dashboard
 └── README.md                                       # Project overview
 ```
 
-## File Naming Rules
-- Use `snake_case` for all file names.
-- File names should be short and descriptive of their content or purpose.
-- Avoid redundant prefixes/suffixes (e.g., model_model.py is incorrect).
+## File naming rules
 
-| File Type      | Example                   |
+- Use snake_case for file names.
+- Keep file names short and make them describe the content or purpose.
+- Avoid repeated prefixes or suffixes (`model_model.py` is wrong).
+
+| File type      | Example                   |
 | -------------- | ------------------------- |
 | Python scripts | `train_model.py`          |
 | Config files   | `model_config.yaml`       |

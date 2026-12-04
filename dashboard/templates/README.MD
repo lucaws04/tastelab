@@ -1,48 +1,37 @@
-# Templates Directory
+# TasteLab Dashboard: templates
 
-This directory contains all HTML templates for the TasteLab Dashboard. Templates are built using Jinja2 templating engine and follow Flask's template inheritance pattern for consistent layout and maintainability.
+This folder holds the HTML templates of the dashboard. They use Jinja2 and Flask's template inheritance: `base.html` contains the page structure, the navigation and the shared styling, and every other page extends it.
 
-## Overview
-
-The templates use a base template (`base.html`) that provides the core structure, navigation, and styling. All other templates extend this base to maintain consistent appearance and functionality across the application.
-
-## Template Hierarchy
+## Templates
 
 ```
-/templates/
-├── 404.html (Not found error)
-├── 500.html (Server error)
-├── detection-tracking.html (Computer Vision results)
-├── experiments.html (Experiment overview)
-├── add-experiment.html (Create experiments)
-├── base.html (Base template)
-├── help.html (User assistance)
-├── home.html (Dashboard home)
-├── login.html (Authentication)
-├── logout.html (Logout confirmation)
-├── manual-annotation-label.html (Manual data annotation)
-├── manual-annotation.html (Manual data annotation)
-├── privacy-policy.html (Privacy information)
-├── profile.html (User profile)
-├── signup.html (User registration)
-├── single-experiment.html (Individual experiment details)
-├── speech-to-text.html (NLP model results)
-└── terms-of-service.html (Terms of use)
-
+templates/
+├── 404.html (page not found)
+├── 500.html (server error)
+├── add-experiment.html (add an experiment by hand)
+├── base.html (base template)
+├── detection-tracking.html (computer vision results)
+├── experiments.html (experiment overview)
+├── help.html (help page)
+├── home.html (home page)
+├── login.html (login)
+├── logout.html (not used: /logout redirects to /login)
+├── manual-annotation-label.html (labeling one job)
+├── manual-annotation.html (overview of labeling jobs)
+├── privacy-policy.html (privacy policy, sample text)
+├── profile.html (user profile)
+├── signup.html (sign-up)
+├── single-experiment.html (experiment detail page)
+├── speech-to-text.html (transcript and NLP results)
+└── terms-of-service.html (terms of service, sample text)
 ```
 
-## Core Templates
+## Base and home
 
 ### `base.html`
-The foundational template that all other templates extend. Contains:
-- HTML document structure
-- Navigation bar
-- Footer
-- CSS/JavaScript imports
-- Flash message handling
-- Common UI components
 
-**Usage:**
+Every page extends this template. It contains the HTML structure, the navigation, the footer, the CSS and JavaScript libraries (loaded from CDNs), the flash messages and shared UI parts.
+
 ```jinja
 {% extends 'base.html' %}
 {% block content %}
@@ -51,254 +40,162 @@ The foundational template that all other templates extend. Contains:
 ```
 
 ### `home.html`
-Main dashboard landing page displaying:
-- Experiment overview
-- Quick statistics
-- Recent activity
-- Navigation to key features
 
-**Route:** `/` (found in `views.py`)
+The home page: statistics for all experiments, quick actions, an overview of the selected experiment, a participant trend chart, a tag chart and recent activity.
 
-## Authentication Templates
+Route: `/`
+
+## Accounts
 
 ### `login.html`
-User authentication page with:
-- Username/email input
-- Password field
-- Link to signup page
 
-**Route:** `/login`
+Login with email and password, with a link to the sign-up page.
+
+Route: `/login`
 
 ### `signup.html`
-User registration page featuring:
-- Registration form
-- Email validation
-- Password requirements
 
-**Route:** `/sign-up`
+The sign-up form. It checks the length of the email address, the names and the password.
+
+Route: `/sign-up`
 
 ### `logout.html`
-Logout confirmation page
-- Confirms successful logout
-- Redirect options
 
-**Route:** `/logout`
-
-## User Management
+Not used. `/logout` logs the user out and redirects to `/login` with a message.
 
 ### `profile.html`
-User profile page displaying:
-- User information
-- Account settings
-- Change password option
 
-**Route:** `/profile`
+Shows the user's details and lets them change their name and email after confirming their password. The change-password button and the photo upload are only in the interface; the backend does not handle them.
 
-## Experiment Management
+Route: `/profile`
+
+## Experiments
 
 ### `add-experiment.html`
-Experiment creation interface with:
-- Experiment details form
-- Participant information
-- Data upload options
-- Submission controls
 
-**Route:** `/experiments/add-experiment`
+A form to add an experiment by hand: title, date, description, number of participants, duration and tags.
 
-### `single-experiment.html`
-Detailed view of individual experiments showing:
-- Experiment metadata
-- Participant data
-- Analysis results
-- Visualization charts
-- Export options
-
-**Route:** `/experiments/<id>`
-
-## Model Output Templates
+Route: `/experiments/add-experiment`
 
 ### `experiments.html`
-Overview of all experiments with their status, tags and participant counts.
 
-**Route:** `/experiments`
+The overview of all experiments, with tag and month filters and the option to archive and restore experiments.
+
+Route: `/experiments`
+
+### `single-experiment.html`
+
+The detail page of one experiment: metadata, the AI summary, the first transcript lines with their emotions, an emotion chart, questions and action items, a movement heatmap and a timeline slider that replays where participants were.
+
+Route: `/experiments/<id>`
+
+## Analysis pages
 
 ### `detection-tracking.html`
-Computer Vision results page displaying:
-- Movement heatmap per camera zone
-- Participant tracking statistics
-- Experiments with tracking data
 
-**Route:** `/detection-tracking`
+The computer vision results: a heatmap of the camera zones, tracking statistics per participant and a timeline.
+
+Route: `/detection-tracking`
 
 ### `speech-to-text.html`
-Natural Language Processing results page displaying:
-- Transcript segments with timestamps
-- Emotion and sentiment per segment
-- Keywords, detected questions and summaries
 
-**Route:** `/speech-to-text`
+The NLP results: the transcript with timestamps, the summary, highlights, action items, moments with mixed emotions and the questions people asked.
 
-## Information Pages
+Route: `/speech-to-text`
+
+### `manual-annotation.html` and `manual-annotation-label.html`
+
+The overview of labeling jobs and the page where researchers label person crops. Both need a MinIO server with labeling jobs from the pipeline.
+
+Routes: `/manual-annotation` and `/manual-annotation/job/<job_id>`
+
+## Information pages
 
 ### `help.html`
-User assistance and documentation page featuring:
-- Feature explanations
-- Step-by-step guides
-- FAQ section
-- Troubleshooting tips
 
-**Route:** `/help`
+Explanations of the features, a step-by-step labeling guide and a FAQ, with a search box.
 
-### `privacy-policy.html`
-Privacy policy and data handling information:
-- Data collection practices
-- Usage of personal information
-- User rights
-- Contact information
+Route: `/help`
 
-**Route:** `/privacy-policy`
+### `privacy-policy.html` and `terms-of-service.html`
 
-### `terms-of-service.html`
-Terms and conditions for using the dashboard:
-- User responsibilities
-- Acceptable use policy
-- Service limitations
-- Legal disclaimers
+Sample legal text for the student project. A note at the top of each page says it is not a legal document.
 
-**Route:** `/terms-of-service`
+Routes: `/privacy-policy` and `/terms-of-service`
 
-## Error Templates
+## Error pages
 
-### `404.html`
-Custom 404 Not Found error page with:
-- Friendly error message
-- Navigation suggestions
-- Link back to home
+`404.html` is shown when a page does not exist, and `500.html` when the server runs into an error. Both show an image and a Go Back button.
 
-**Triggered:** When requesting non-existent routes
+## Conventions
 
-### `500.html`
-Custom 500 Internal Server Error page with:
-- Error notification
-- Support contact information
-- Safe navigation options
+### Blocks
 
-**Triggered:** On server-side exceptions
+`base.html` defines these blocks:
 
-## Template Conventions
+- `{% block title %}`: the page title
+- `{% block head %}` and `{% block extra_css %}`: extra tags and stylesheets in the page head
+- `{% block content %}`: the main content, including page-specific scripts
 
-### Block Structure
-Templates use the following main blocks:
-- `{% block title %}` - Page title
-- `{% block content %}` - Main page content
-- `{% block scripts %}` - Page-specific JavaScript
-- `{% block styles %}` - Page-specific CSS
+### Flash messages
 
-### Flash Messages
-Flash messages are displayed using:
 ```jinja
 {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
-        <!-- Display messages -->
+        <!-- Show the messages -->
     {% endif %}
 {% endwith %}
 ```
 
-### Static Files
-Reference static files using:
+### Static files
+
 ```jinja
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-<script src="{{ url_for('static', filename='js/script.js') }}"></script>
-<img src="{{ url_for('static', filename='images/logo.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+<img src="{{ url_for('static', filename='images/buas.gif') }}" alt="Logo">
 ```
 
-### URL Generation
-Generate URLs dynamically using:
+### URLs
+
 ```jinja
-<a href="{{ url_for('route_name') }}">Link</a>
-<a href="{{ url_for('route_name', param=value) }}">Link with params</a>
+<a href="{{ url_for('views.experiments') }}">Experiments</a>
+<a href="{{ url_for('views.speech_to_text', exp_id=experiment.id) }}">Speech to text</a>
 ```
 
-## Styling Approach
+## Styling and scripts
 
-Templates use a combination of:
-- **Bootstrap 5** - Core UI framework
-- **Custom CSS** - Located in `static/css/`
-- **Inline styles** - Minimal, for specific cases
-- **Responsive design** - Mobile-first approach
+The templates combine Bootstrap 5, the stylesheets in `static/css/` and a few inline styles. Page-specific JavaScript sits in a `<script>` tag inside the `content` block. Libraries such as Chart.js, ApexCharts and Font Awesome are loaded from CDNs in `base.html`.
 
-## JavaScript Integration
+## Adding a template
 
-Page-specific JavaScript is included in the `scripts` block:
-```jinja
-{% block scripts %}
-<script src="{{ url_for('static', filename='js/custom.js') }}"></script>
-<script>
-    // Inline JavaScript specific to this page
-</script>
-{% endblock %}
-```
-
-## Best Practices
-
-### Creating New Templates
-
-1. **Extend base.html** for consistent layout:
+1. Create the file in this folder and extend `base.html`:
    ```jinja
    {% extends 'base.html' %}
-   ```
-
-2. **Define meaningful titles**:
-   ```jinja
-   {% block title %}Descriptive Page Title{% endblock %}
-   ```
-
-3. **Organize content logically**:
-   ```jinja
+   {% block title %}Page title{% endblock %}
    {% block content %}
    <div class="container">
-       <h1>Page Heading</h1>
-       <!-- Your content -->
+       <h1>Page heading</h1>
    </div>
    {% endblock %}
    ```
+2. Add a route in `views.py`.
+3. Add the template to this README.
+4. Check the layout on a phone and a desktop.
 
-4. **Use template includes** for reusable components:
-   ```jinja
-   {% include 'components/card.html' %}
-   ```
+When you show data, use Jinja2 filters such as `{{ value|default('N/A') }}` for missing values. Jinja2 escapes user input by default.
 
-### Data Display
+## Known limitations
 
-- Use Jinja2 filters for formatting: `{{ data|format }}`
-- Implement proper escaping: `{{ user_input|escape }}`
-- Handle missing data gracefully: `{{ value|default('N/A') }}`
+- The forms have no CSRF protection, because the app does not use Flask-WTF.
+- The change-password button and the profile photo upload are not implemented.
 
-### Forms
+## Related files
 
-- Include CSRF tokens: `{{ form.hidden_tag() }}`
-- Add proper validation feedback
-- Use consistent styling across forms
-
-## Adding New Templates
-
-When adding new templates:
-
-1. Create the template file in the appropriate directory
-2. Extend `base.html` for consistent layout
-3. Define required blocks (`title`, `content`)
-4. Add corresponding route in `views.py`
-5. Update this README with template documentation
-6. Test responsiveness on multiple devices
-
-## Related Files
-
-- **Routes:** Defined in `views.py` and `auth.py` in the dashboard folder
-- **Styles:** Located in `static/css/`
-- **Scripts:** Inline in the templates; libraries are loaded from CDNs in `base.html`
-- **Base Layout:** `base.html` contains shared structure
+- Routes: `views.py` and `auth.py` in the dashboard folder
+- Styles: `static/css/`
+- Base layout: `base.html`
 
 ---
 
-**Last Updated:** December 2026
-**Maintained by:** Ayumi K.
+Last updated: December 2026
+
+Developed by: Ayumi K.

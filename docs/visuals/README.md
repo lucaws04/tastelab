@@ -1,16 +1,14 @@
 # Visuals
 
-This directory contains the diagrams and the floor plan of the TasteLab project. They give an overview of how multi-camera video data is turned into insights through visual and language analysis.
+This folder holds the diagrams and the floor plan of the TasteLab project.
 
-## Files
-
-- [`flowchart tastelab.png`](flowchart%20tastelab.png): flowchart of the data processing, from video capture to AI analysis and the dashboard.
-- [`Flowchart-TasteLab-Blauw.pdf`](Flowchart-TasteLab-Blauw.pdf): PDF version of the flowchart for sharing and printing.
-- [`lab_floor_plan.png`](lab_floor_plan.png): layout of the TasteLab room with the camera positions and tracking zones.
+- [`flowchart tastelab.png`](flowchart%20tastelab.png): how the data is processed, from video capture to AI analysis and the dashboard.
+- [`Flowchart-TasteLab-Blauw.pdf`](Flowchart-TasteLab-Blauw.pdf): the same flowchart as a PDF for sharing and printing.
+- [`lab_floor_plan.png`](lab_floor_plan.png): the layout of the TasteLab room, with the six numbered camera positions.
 
 The project presentation is not included, because it contains footage of participants and transcript excerpts.
 
-## How to Use
+## How to use
 
-- Use `lab_floor_plan.png` to check camera coverage and tracking zones.
+- Use `lab_floor_plan.png` to check which part of the room each camera covers.
 - Use `flowchart tastelab.png` to see how the pipeline, the BUas AI server, MinIO and the dashboard fit together.

@@ -6,6 +6,8 @@
 
 This report documents data quality metrics, monitoring recommendations, and technical specifications for the Whisper School 2.0 multi-modal processing pipeline.
 
+Note: the computer vision sections describe the code in [`../../computer_vision/pipeline/`](../../computer_vision/pipeline/), not code in this folder.
+
 ### Processing Pipeline Overview
 
 | Processing Stage | Data Output | Quality Concerns |
@@ -73,7 +75,7 @@ Input Files (MP4, MP3, WAV, etc.)
 | **2. Convert** | `.mp3`, `.m4a`, `.wav`, `.flac` | `.temp.wav` | FFmpeg | Convert to WAV 16kHz mono (`-ar 16000 -ac 1`) |
 | **3. Enhance** | `.temp.wav` | `.16kmono.wav` | FFmpeg | Apply audio enhancement filters (noise reduction, normalization) |
 | **4. Transcribe** | `.16kmono.wav` | Words with timestamps | Faster-Whisper | Generate word-level transcriptions with millisecond precision |
-| **5. Chunk** | `.16kmono.wav` + word timestamps | `word_00001.wav`, `word_00002.wav`, ... | FFmpeg | Extract individual word chunks (word + 0.4s padding) for diarization |
+| **5. Chunk** | `.16kmono.wav` + word timestamps | `word_00001.wav`, `word_00002.wav`, ... | FFmpeg | Extract individual word chunks (word + 0.5s padding) for diarization |
 | **6. Embed** | `word_XXXXX.wav` | 512-dim float32 vector | NeMo Titanet | Extract speaker embedding per word chunk |
 | **7. Cluster** | 512-dim embeddings | SPEAKER_00, SPEAKER_01, ... | K-Means | Assign speaker labels to words |
 
@@ -173,7 +175,7 @@ camera_1,camera_1_frame_000002.jpg,0,2,0.067
 | **Format** | WAV (16kHz mono) | Audio must be converted to WAV format at 16kHz sample rate, mono channel |
 | **Features** | Punctuation and capitalization | No separate restoration needed - Whisper provides automatically |
 | **Precision** | Millisecond-level | Word boundary accuracy to millisecond level |
-| **Processing** | Single forward pass | GPU-compatible, entire audio processed in one pass |
+| **Processing** | Per VAD speech segment, on CPU | Whisper large-v3 with int8 quantization (`device="cpu"`); the GPU is not used |
 
 ### Speaker Diarization Pipeline
 
@@ -181,15 +183,15 @@ camera_1,camera_1_frame_000002.jpg,0,2,0.067
 |-----------|-------|-------------|
 | **Model** | NVIDIA NeMo EncDecSpeakerLabelModel (Titanet) | Pre-trained speaker verification model for extracting embeddings |
 | **Embedding** | 512-dim float32 vector per word | Each word chunk produces 512-dimensional embedding |
-| **Input** | Audio chunk (word + 0.4s padding, WAV 16kHz mono) | Each word extracted with 0.4s padding before and after |
+| **Input** | Audio chunk (word + 0.5s padding, WAV 16kHz mono) | Each word extracted with 0.5s padding before and after |
 | **Clustering** | K-Means (Lloyd algorithm, K-means++ init) | Smart initialization to find speaker clusters |
-| **n_init** | 100 | Random initializations |
+| **n_init** | 200 | Random initializations |
 | **max_iter** | 1000 | Maximum iterations |
 | **tol** | 1e-6 | Convergence tolerance |
 | **Normalization** | L2 | Embeddings normalized to unit length |
-| **Seeds** | [42, 123, 456, 789, 999] | Five fixed random seeds, best selected by inertia |
+| **Seeds** | [42, 123, 456, 789, 999] | Tried in order; the first seed giving exactly K clusters is used (normally 42) |
 | **Processing** | Sequential per word (CPU-only, no batching) | Words processed one at a time sequentially |
-| **Speed** | ~0.5-2s/word (CPU), ~0.1-0.5s/word (GPU) | Processing time per word embedding |
+| **Speed** | ~0.5-2s/word (CPU), ~0.1-0.5s/word (GPU, not implemented) | Processing time per word embedding |
 | **Memory** | ~2-4GB RAM (CPU), ~4-8GB VRAM (GPU) | Memory requirements for model and processing |
 
 ### User ID Detection Pipeline
@@ -199,12 +201,12 @@ camera_1,camera_1_frame_000002.jpg,0,2,0.067
 | **Algorithm** | K-Means clustering | Clusters 512-dim Titanet embeddings to assign speaker IDs |
 | **Configuration** | Fixed K (user-specified, required) | User must specify exact number of speakers, auto-detection not reliable |
 | **Initialization** | K-means++ | Smart initialization - cluster centers chosen to be far apart |
-| **Runs** | 5 random seeds [42, 123, 456, 789, 999] | Clustering run 5 times with different random seeds |
-| **Selection** | Best run by inertia | Run with lowest within-cluster sum of squares (tightest clusters) |
+| **Runs** | Up to 5 random seeds [42, 123, 456, 789, 999] | Seeds tried in order until one gives exactly K clusters (normally only seed 42 runs) |
+| **Selection** | First seed giving K clusters | Within that run, KMeans keeps the best of its 200 initializations by inertia (lowest within-cluster sum of squares) |
 | **Normalization** | L2 (Euclidean norm) | Embeddings normalized to unit length before clustering |
 | **Assignment** | Nearest cluster center (Euclidean distance) | Each word assigned to nearest cluster center |
 | **Output** | SPEAKER_00, SPEAKER_01, ..., SPEAKER_K-1 | Each word receives a speaker label from SPEAKER_00 to SPEAKER_K-1 |
-| **Auto-detection** | Not accurate (reserved for future) | Automatic speaker count detection not implemented |
+| **Auto-detection** | Not accurate (reserved for future) | Automatic speaker count detection (silhouette score, K=2-6) is implemented but not reliable |
 
 ---
 
@@ -218,7 +220,7 @@ camera_1,camera_1_frame_000002.jpg,0,2,0.067
 | **Video** | (Processed/Total) × 100% | Percentage of video files successfully processed without errors |
 | **Models** | Load success rate | Faster-Whisper, NeMo Titanet, BART-large-CNN-SAMSum, YOLOv8n, ResNet50 |
 | **Uptime** | Pipeline availability | System availability for processing operations (CPU/GPU/memory) |
-| **Dependencies** | Import success rate | torch, torchaudio, nemo_toolkit[all], faster-whisper, ultralytics, filterpy, opencv-python |
+| **Dependencies** | Import success rate | torch, torchaudio, nemo_toolkit[asr], faster-whisper, ultralytics, filterpy, opencv-python |
 | **Cameras** | Stream availability | 6 IP camera feeds must be accessible and streaming |
 | **Audio interface** | Hardware connection | Focusrite Scarlett 2i2 3rd Gen (XLR microphone) must be connected |
 
@@ -244,7 +246,7 @@ Target: >95% availability
 | **Audio** | Missing files; corrupted audio files; unsupported formats | Processing fails |
 | **Video** | Missing video files; corrupted videos; unsupported formats | CV pipeline fails |
 | **Models** | NeMo Titanet not found/corrupted; Faster-Whisper download failures; YOLOv8/ResNet50 loading failures; CUDA/GPU issues | Pipeline cannot start |
-| **Dependencies** | Missing torchaudio, nemo_toolkit[all], faster-whisper, ultralytics, filterpy, opencv-python | Import errors |
+| **Dependencies** | Missing torchaudio, nemo_toolkit[asr], faster-whisper, ultralytics, filterpy, opencv-python | Import errors |
 | **Resources** | Insufficient RAM (<8GB); GPU OOM; Disk space insufficient; 6 IP cameras overhead | Processing failures |
 
 ---
@@ -300,7 +302,7 @@ Target: >90% consistency for same audio file processed multiple times
 
 | Component | CPU | GPU | Notes |
 |-----------|-----|-----|-------|
-| **Diarization** | ~0.5-2s/word | ~0.1-0.5s/word | Sequential extraction, no batching |
+| **Diarization** | ~0.5-2s/word | ~0.1-0.5s/word (not implemented) | Sequential extraction, no batching |
 | **VAD chunking** | 3.0s/<30s, 4.0s/30-120s, 6.0s/>120s | Same | 35% overlap, FFmpeg silencedetect (min_silence=0.3s, threshold=-35dB) |
 | **YOLOv8** | ~0.1-0.5s/frame | ~0.01-0.05s/frame | Depends on resolution |
 | **Kalman** | ~0.01s/frame | ~0.01s/frame | Minimal overhead |
@@ -334,7 +336,7 @@ Target: >90% of files meet SLA
 - **Format**: WAV (16kHz mono), MP3, MP4, M4A - Supported audio/video file formats
 - **Speaker count**: User-specified K matches actual speakers (fixed K required, auto-detect not accurate) - Number of speakers specified must match actual number of speakers in audio
 - **Timestamps**: All word timestamps non-negative, sequential, within audio duration (millisecond precision) - Word timestamps must be valid and ordered
-- **Output**: JSON (with words array, segments), TXT, SRT, VTT files conform to expected schemas - Output files must match expected format specifications
+- **Output**: JSON (segments), TXT, SRT, VTT files conform to expected schemas - Output files must match expected format specifications
 - **Embeddings**: 512-dim float32 vectors (L2 normalized) - Speaker embeddings must be valid 512-dimensional normalized vectors
 - **Clustering**: K in range [1, 10] (typical: 2-4 speakers) - Number of clusters must be within valid range
 
@@ -751,7 +753,7 @@ Target: >98% validity (allow for edge cases)
 | **Speaker label stability** | >90% | Agreement across runs |
 
 **Error Rate Notes**:
-- Current performance: ~20% error rate with 3 speakers (clear audio, fixed K)
+- Current performance: rough estimate ~20% error rate with 3 speakers (clear audio, fixed K); no formal evaluation (DER) was run
 - Higher speaker counts increase error rate: K-means clustering becomes less reliable with more clusters (4+ speakers may have 25-30% error rate)
 - Audio quality impact: Hallucinations and misclassifications can occur due to poor audio quality (background noise, low volume, overlapping speech)
 
@@ -818,8 +820,8 @@ Target: >98% validity (allow for edge cases)
 5. Track processing time and memory usage for performance optimization
 
 **Key Metrics**:
-- **Target Accuracy**: >90% speaker identification (achieved: ~90-95% with fixed K)
-- **Target Error Rate**: <10% (achieved: 5-10% with fixed K)
+- **Target Accuracy**: >90% speaker identification (not measured; no formal DER evaluation was run, rough estimate ~80% with 3 speakers)
+- **Target Error Rate**: <10% (not measured; rough estimate ~20% with 3 speakers)
 - **Confidence Calibration**: Mean confidence should match theoretical baseline (1/K) for each K value
 - **Processing Time**: 30-120 minutes CPU for 60-minute audio (target: <2 hours, achieved)
 

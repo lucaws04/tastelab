@@ -8,14 +8,14 @@ Complete installation guide for Whisper School 2.0 on Windows, including NVIDIA 
 
 ### System Requirements
 - Windows 10 or later (64-bit)
-- Python 3.8-3.11 (tested with Python 3.10)
+- Python 3.10 (tested) or 3.11
 - At least 8GB RAM (16GB+ recommended)
 - ~10GB free disk space for models and dependencies
-- NVIDIA GPU with CUDA support (optional, but recommended)
+- NVIDIA GPU with CUDA support (optional; only the summarization and emotion models use it, transcription and speaker diarization run on CPU)
 
 ### Required Software
 
-1. **Python 3.8-3.11**
+1. **Python 3.10 (tested) or 3.11**
    - Download from: https://www.python.org/downloads/
    - During installation, check "Add Python to PATH"
    - Verify installation: `python --version`
@@ -58,7 +58,7 @@ You should see `(.venv)` in your prompt.
 
 ### Step 2: Install PyTorch and TorchAudio (with CUDA Support)
 
-For GPU acceleration (recommended if you have an NVIDIA GPU):
+For GPU acceleration of the summarization and emotion models (transcription and speaker diarization always run on CPU):
 
 ```powershell
 pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu118
@@ -84,20 +84,20 @@ If you see errors about `libtorchaudio.pyd` not loading, see Troubleshooting sec
 
 ### Step 3: Install NVIDIA NeMo Toolkit
 
-The NeMo toolkit is critical for ASR transcription and speaker diarization (Titanet model).
+The NeMo toolkit provides the Titanet speaker embedding model used for speaker diarization. Speech recognition (transcription) is done by Faster-Whisper, which is installed in Step 4.
 
-Install with all collections:
+Install with the ASR collection:
 
 ```powershell
-pip install nemo_toolkit[all]>=1.20.0
+pip install "nemo_toolkit[asr]>=1.20.0"
 ```
 
 This will install:
-- NeMo ASR models for transcription
+- NeMo ASR collection (provides the speaker model classes; transcription itself uses Faster-Whisper)
 - NeMo Titanet speaker model for diarization
 - All required NeMo dependencies (omegaconf, hydra-core, pytorch-lightning, librosa, etc.)
 
-**Important**: The `[all]` extra is required to include the ASR and speaker model collections.
+**Important**: The `[asr]` extra is required; it includes the Titanet speaker model (`EncDecSpeakerLabelModel`).
 
 **Installation Time**: This step may take 10-20 minutes as it downloads and installs many dependencies.
 
@@ -120,10 +120,9 @@ pip install -r requirements.txt
 ```
 
 This will install:
-- Faster-Whisper (for word-level timestamps)
+- Faster-Whisper (speech recognition with word-level timestamps)
 - Transformers and Sentence-Transformers (for summarization)
 - Scikit-learn (for K-means clustering)
-- Silero-VAD (for voice activity detection)
 - yt-dlp (for YouTube downloads)
 - And all other dependencies
 
@@ -177,7 +176,7 @@ If all imports succeed, installation is complete.
    ```
 
 3. **Check Python version compatibility**:
-   - Python 3.8-3.11 recommended
+   - Python 3.10 (tested) or 3.11 recommended
    - Python 3.12+ may have compatibility issues
    - Verify: `python --version`
 
@@ -202,7 +201,7 @@ If all imports succeed, installation is complete.
 
 2. **Install NeMo toolkit**:
    ```powershell
-   pip install nemo_toolkit[all]>=1.20.0
+   pip install "nemo_toolkit[asr]>=1.20.0"
    ```
 
 3. **Check installation location**:
@@ -219,12 +218,12 @@ If all imports succeed, installation is complete.
 
 1. **Update to latest version of transcribe_files.py**:
    - The script includes a workaround for this missing dependency
-   - If you still see this error, check that the `nv_one_logger` stub code is present in `transcribe_files.py` (lines 42-256)
+   - If you still see this error, check that the `nv_one_logger` stub code is present near the top of `transcribe_files.py`
 
 2. **Reinstall NeMo toolkit**:
    ```powershell
    pip uninstall nemo_toolkit -y
-   pip install nemo_toolkit[all]>=1.20.0
+   pip install "nemo_toolkit[asr]>=1.20.0"
    ```
 
 ### Error: "NeMo speaker models not available"
@@ -238,8 +237,8 @@ If all imports succeed, installation is complete.
 
 1. **Verify complete NeMo installation**:
    ```powershell
-   pip install nemo_toolkit[all]>=1.20.0
-   pip install omegaconf>=2.3.0 hydra-core>=1.3.0 pytorch-lightning>=2.0.0
+   pip install "nemo_toolkit[asr]>=1.20.0"
+   pip install "omegaconf>=2.3.0" "hydra-core>=1.3.0" "pytorch-lightning>=2.0.0"
    ```
 
 2. **Install missing NeMo dependencies manually** (if needed):
@@ -265,17 +264,11 @@ If all imports succeed, installation is complete.
 
 **Solutions**:
 
-1. **Use CPU mode** (automatic fallback):
-   - The script will automatically fall back to CPU if GPU memory is insufficient
-   - No action needed
+1. **Use CPU mode**:
+   - Transcription (Faster-Whisper) and speaker diarization (Titanet) already run on CPU
+   - Only the summarization and emotion models use the GPU when CUDA is available (no automatic CPU fallback); modify `summarize_transcript.py` to run them on CPU if needed
 
-2. **Disable CUDA explicitly** (if needed):
-   ```powershell
-   $env:CUDA_VISIBLE_DEVICES=""
-   python transcribe_files.py
-   ```
-
-3. **Reduce batch size** (if modifying code):
+2. **Reduce batch size** (if modifying code):
    - Change `batch_size=1` in model calls
    - This is already set to minimum in the default code
 
@@ -292,7 +285,7 @@ If all imports succeed, installation is complete.
 
 2. **Install missing package manually**:
    ```powershell
-   pip install transformers>=4.30.0
+   pip install "transformers>=4.30.0"
    ```
 
 ### Installation Hangs or Takes Too Long
@@ -312,7 +305,7 @@ If all imports succeed, installation is complete.
    pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu118
    
    # Stage 2: NeMo
-   pip install nemo_toolkit[all]>=1.20.0
+   pip install "nemo_toolkit[asr]>=1.20.0"
    
    # Stage 3: Other dependencies
    pip install -r requirements.txt
@@ -340,9 +333,9 @@ This script will:
 2. Install PyTorch with CUDA support
 3. Verify installation
 
-**Note**: You still need to install NeMo and other dependencies manually:
+**Note**: The script offers to install NeMo at the end; otherwise install NeMo and the other dependencies manually:
 ```powershell
-pip install nemo_toolkit[all]>=1.20.0
+pip install "nemo_toolkit[asr]>=1.20.0"
 pip install -r requirements.txt
 ```
 
@@ -364,8 +357,8 @@ If the script runs without import errors, installation is successful.
 
 **Expected Output**:
 - No import errors
-- Model loading messages (NeMo ASR, Titanet speaker model)
-- File selection prompt or transcription progress
+- A prompt for the file path or YouTube URL, then for the number of speakers
+- Model loading messages (Faster-Whisper large-v3, Titanet speaker model) and transcription progress
 
 ---
 
@@ -374,9 +367,9 @@ If the script runs without import errors, installation is successful.
 | Error | Cause | Solution |
 |-------|-------|----------|
 | `libtorchaudio.pyd` not loading | Missing VC++ Redistributables | Install VC++ Redistributables |
-| `No module named 'nemo'` | NeMo not installed | `pip install nemo_toolkit[all]` |
+| `No module named 'nemo'` | NeMo not installed | `pip install "nemo_toolkit[asr]"` |
 | `No module named 'nv_one_logger'` | Internal NeMo dependency | Should be handled by code, update script |
-| CUDA out of memory | GPU memory insufficient | Automatic CPU fallback |
+| CUDA out of memory | GPU memory insufficient | Transcription runs on CPU; see "CUDA out of memory" above |
 | Installation hangs | Large downloads | Install in stages |
 | Import errors | Wrong environment | Activate virtual environment |
 
