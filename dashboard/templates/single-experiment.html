@@ -1,0 +1,592 @@
+{% extends "base.html" %}
+
+{% block title %}{{ experiment.title }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/single-experiment.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="page-navigation">
+        <a onclick="window.history.back()" class="btn-back">
+            <i class="fas fa-arrow-left"></i>
+            <span>Go back</span>
+        </a>
+    </div>
+    <div class="header-section">
+        <div class="d-flex justify-content-between align-items-start">
+            <div class="dashboard-section">
+                <h1 class="dashboard-title">{{ experiment.title }}</h1>                
+            </div>  
+        </div>
+    </div>
+
+    <div class="metrics-row">
+        <div class="metric-card amber">
+            <div class="metric-icon"><i class="fas fa-calendar-alt"></i></div>
+            <div class="metric-info">
+                <div class="label">Date Conducted</div>
+                <div class="value">{{ experiment.date.strftime('%d %b %Y') }}</div>
+            </div>
+        </div>
+        <div class="metric-card orange">
+            <div class="metric-icon"><i class="fas fa-users"></i></div>
+            <div class="metric-info">
+                <div class="label">Participants</div>
+                <div class="value">{{ experiment.participant_count }}</div>
+            </div>
+        </div>
+        <div class="metric-card light">
+            <div class="metric-icon"><i class="fas fa-clock"></i></div>
+            <div class="metric-info">
+                <div class="label">Duration</div>
+                <div class="value">{{ experiment.format_duration() }}</div>
+            </div>
+        </div>
+        <div class="metric-card deep">
+            <div class="metric-icon"><i class="fas fa-smile"></i></div>
+            <div class="metric-info">
+                <div class="label">Dominant Emotion</div>
+                <div class="value">{{ nlp_analysis.dominant_emotion|title if nlp_analysis else 'N/A' }}</div>
+            </div>
+        </div>
+        <div class="metric-card coral">
+            <div class="metric-icon"><i class="fas fa-align-left"></i></div>
+            <div class="metric-info">
+                <div class="label">Total Words</div>
+                <div class="value">{{ nlp_analysis.word_count if nlp_analysis else 0 }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="nlp-card mb-4">
+        <h3 class="nlp-title"><i class="fas fa-magic text-primary"></i>AI Summary</h3>
+        {% if nlp_analysis.transcript_summary and nlp_analysis.transcript_summary.summary %}
+            <div class="highlight-box" style="background: #f8fafc; border-left-color: #718096; color: #4a5568;">
+                {{ nlp_analysis.transcript_summary.summary }}
+            </div>
+        {% else %}
+            <p class="highlight-box" style="background: #f8fafc; border-left-color: #718096; color: #4a5568;">
+                No summary available for this experiment.
+            </p>
+        {% endif %}
+    </div>
+
+    <div class="comparison-grid">
+        
+        <div class="panel-card">
+            <div class="panel-header">
+                <h3 class="panel-title"><i class="fas fa-map-marked-alt"></i> Movement & Behavior</h3>
+                {% if has_tracking %}
+                <div class="btn-group btn-group-sm">
+                    <span class="badge bg-light text-dark border">Live Replay</span>
+                </div>
+                {% endif %}
+            </div>
+            
+            <div class="panel-body">
+                {% if has_tracking %}
+                    <div class="heatmap-container">
+                        <svg id="heatmapSvg" viewBox="0 0 600 600" style="width: 100%; height: 100%; border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc;">
+                            <defs>
+                                <pattern id="heatGrid" width="30" height="30" patternUnits="userSpaceOnUse">
+                                    <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#e2e8f0" stroke-width="0.5"/>
+                                </pattern>
+                                <radialGradient id="heatGrad1" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="#48bb78" stop-opacity="0.6"/>
+                                    <stop offset="70%" stop-color="#48bb78" stop-opacity="0.2"/>
+                                    <stop offset="100%" stop-color="#48bb78" stop-opacity="0"/>
+                                </radialGradient>
+                                <radialGradient id="heatGrad2" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="#48bb78" stop-opacity="0.6"/>
+                                    <stop offset="70%" stop-color="#48bb78" stop-opacity="0.2"/>
+                                    <stop offset="100%" stop-color="#48bb78" stop-opacity="0"/>
+                                </radialGradient>
+                                <radialGradient id="heatGrad3" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="#48bb78" stop-opacity="0.6"/>
+                                    <stop offset="70%" stop-color="#48bb78" stop-opacity="0.2"/>
+                                    <stop offset="100%" stop-color="#48bb78" stop-opacity="0"/>
+                                </radialGradient>
+                                <radialGradient id="heatGrad4" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="#48bb78" stop-opacity="0.6"/>
+                                    <stop offset="70%" stop-color="#48bb78" stop-opacity="0.2"/>
+                                    <stop offset="100%" stop-color="#48bb78" stop-opacity="0"/>
+                                </radialGradient>
+                            </defs>
+                            
+                            <rect width="600" height="600" fill="#f7fafc"/>
+                            <rect width="600" height="600" fill="url(#heatGrid)"/>
+                            <rect x="50" y="50" width="500" height="500" fill="white" stroke="#2d3748" stroke-width="4"/>
+                            
+                            <g id="heatmapZones" style="mix-blend-mode: multiply;">
+                                <circle id="heatZone1" cx="535" cy="535" r="280" fill="url(#heatGrad1)"/>
+                                <circle id="heatZone2" cx="535" cy="300" r="280" fill="url(#heatGrad2)"/>
+                                <circle id="heatZone3" cx="65" cy="65" r="280" fill="url(#heatGrad3)"/>
+                                <circle id="heatZone4" cx="65" cy="300" r="280" fill="url(#heatGrad4)"/>
+                            </g>
+
+                            <g id="furnitureOverlay">
+                                <rect x="250" y="70" width="100" height="40" fill="#e2e8f0" stroke="#718096" stroke-width="2" rx="4"/>
+                                <text x="300" y="95" text-anchor="middle" font-size="9" fill="#4a5568" font-weight="600">Food Station</text>
+                                <rect x="100" y="200" width="70" height="90" fill="#e2e8f0" stroke="#718096" stroke-width="2" rx="4" transform="rotate(40 300 250)"/>
+                                <rect x="100" y="240" width="70" height="90" fill="#e2e8f0" stroke="#718096" stroke-width="2" rx="4" transform="rotate(0 140 250)"/>
+                                <rect x="100" y="400" width="70" height="90" fill="#e2e8f0" stroke="#718096" stroke-width="2" rx="4" transform="rotate(-25 160 400)"/>
+                                <rect x="300" y="410" width="180" height="80" fill="#f7fafc" stroke="#718096" stroke-width="3" rx="4"/>
+                                <circle cx="480" cy="140" r="35" fill="#f7fafc" stroke="#718096" stroke-width="2"/>
+                                
+                                <rect x="547" y="180" width="6" height="80" fill="#ea860b" stroke="none" rx="2"/>
+                                <text x="540" y="220" text-anchor="end" font-size="10" fill="#ea860b" font-weight="700">DOOR</text>
+                            </g>
+
+                            <g id="activePeople"></g>
+                            
+                            <g id="cameraLabels">
+                                <circle id="camDot1" cx="535" cy="535" r="20" fill="#48bb78" stroke="white" stroke-width="3"/>
+                                <text x="535" y="540" text-anchor="middle" font-size="9" fill="white" font-weight="700">CAM1</text>
+
+                                <circle id="camDot2" cx="535" cy="300" r="20" fill="#48bb78" stroke="white" stroke-width="3"/>
+                                <text x="535" y="305" text-anchor="middle" font-size="9" fill="white" font-weight="700">CAM2</text>
+
+                                <circle id="camDot3" cx="65" cy="65" r="20" fill="#48bb78" stroke="white" stroke-width="3"/>
+                                <text x="65" y="70" text-anchor="middle" font-size="9" fill="white" font-weight="700">CAM3</text>
+
+                                <circle id="camDot4" cx="65" cy="300" r="20" fill="#48bb78" stroke="white" stroke-width="3"/>
+                                <text x="65" y="305" text-anchor="middle" font-size="9" fill="white" font-weight="700">CAM4</text>
+                            </g>
+                        </svg>
+                    </div>
+
+                    <div class="timeline-control-box mb-4">
+                        <div class="playback-row">
+                            <button class="btn-play" id="playBtn"><i class="fas fa-play" style="font-size: 0.8rem; margin-left: 2px;"></i></button>
+                            <span id="currentTime" style="font-family: monospace; font-weight: 600; color: #475569; width: 50px;">00:00</span>
+                            <input type="range" id="timelineSlider" min="0" max="1000" value="0">
+                            <span style="font-family: monospace; color:#a0aec0;">{{ experiment.format_duration() }}</span>
+                        </div>
+                    </div>
+
+                    <h4 style="font-size: 0.9rem; color: #718096; font-weight: 700; text-transform: uppercase;">Zone Occupancy</h4>
+                    <table class="zone-table">
+                        <tbody id="zoneStatsBody"></tbody>
+                    </table>
+                    
+                    <div class="action-area mt-4">
+                        <a href="{{ url_for('views.detection_tracking', exp_id=experiment.id) }}" class="btn-feature">
+                            <i class="fas fa-expand" style="margin-right: 8px;"></i> 
+                            Open Full Tracking Dashboard
+                        </a>
+                    </div>
+
+                {% else %}
+                    <div class="empty-state-panel">
+                        <i class="fa-solid fa-eye-slash"></i>
+                        <h5>No Tracking Data</h5>
+                        <p>Video analysis has not been processed.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="panel-header">
+                <h3 class="panel-title"><i class="fas fa-comments"></i> Transcript & Emotion</h3>
+            </div>
+            
+            <div class="panel-body">
+                {% if nlp_analysis %}
+                    
+                    <div class="chart-wrapper">
+                        <canvas id="emotionPieChart"></canvas>
+                    </div>
+
+                    <h4 style="font-size: 0.9rem; color: #718096; font-weight: 700; text-transform: uppercase; margin-bottom: 1rem;">Timeline Snippets</h4>
+                    <div class="transcript-box">
+                        {% for seg in timeline_preview %}
+                        <div class="transcript-item">
+                            <div class="t-time">
+                                {{ "%02d:%02d"|format((seg.start_time // 60)|int, (seg.start_time % 60)|int) }}
+                            </div>
+                            <div class="t-content">
+                                <p class="t-text">{{ seg.text_content }}</p>
+                                <span class="emotion-tag tag-{{ seg.primary_emotion|lower }}">
+                                    {{ seg.primary_emotion }}
+                                </span>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    {% if questions_preview or actions_preview %}
+                    <div class="row">
+                        {% if questions_preview %}
+                        <div class="col-12">
+                            <h4 style="font-size: 0.9rem; color: #718096; font-weight: 700; text-transform: uppercase; margin-bottom: 0.5rem; margin-top: 1rem;">
+                                <i class="fas fa-question-circle"></i> Questions
+                            </h4>
+                            <div class="mini-list mb-3">
+                                {% for q in questions_preview[:3] %}
+                                <div class="list-item-mini">{{ q.question_text }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if actions_preview %}
+                        <div class="col-12">
+                            <h4 style="font-size: 0.9rem; color: #718096; font-weight: 700; text-transform: uppercase; margin-bottom: 0.5rem; margin-top: 1rem;">
+                                <i class="fas fa-check-circle"></i> Action Items
+                            </h4>
+                            <div class="mini-list">
+                                {% for a in actions_preview[:3] %}
+                                <div class="list-item-mini">{{ a.action_text }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="action-area mt-4">
+                        <a href="{{ url_for('views.speech_to_text', exp_id=experiment.id) }}" class="btn-feature">
+                            <i class="fas fa-file-alt" style="margin-right: 8px;"></i> 
+                            Open Full Transcript Analysis
+                        </a>
+                    </div>
+
+                {% else %}
+                    <div class="empty-state-panel">
+                        <i class="fas fa-microphone-slash"></i>
+                        <h5>No Transcription Data</h5>
+                        <p>Audio analysis has not been generated.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // --- 1. Emotion Chart Logic ---
+    {% if nlp_analysis and emotion_data and emotion_data.emotion_percentages %}
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('emotionPieChart');
+        if (ctx) {
+            const eData = {{ emotion_data.emotion_percentages | tojson | safe }};
+            // Warm/Orange Palette
+            const colors = {
+                'angry':      '#f56565',
+                'bored':      '#f97316',
+                'confident':  '#ed8936',
+                'conflicted': '#f6ad55',
+                'confused':   '#fbd38d',
+                'curious':    '#ecc94b',
+                'disgusted':  '#68d391',
+                'empathetic': '#38b2ac',
+                'grateful':   '#81e6d9',
+                'happy':      '#63b3ed',
+                'hopeful':    '#4299e1',
+                'motivated':  '#667eea',
+                'neutral':    '#e5e7eb',
+                'relieved':   '#9f7aea',
+                'sad':        '#a78bfa',
+                'surprised':  '#c084fc',
+                'worried':    '#b794f6'
+            };
+            
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(eData).map(l => l.charAt(0).toUpperCase() + l.slice(1)),
+                    datasets: [{
+                        data: Object.values(eData),
+                        backgroundColor: Object.keys(eData).map(k => colors[k.toLowerCase()] || '#cbd5e0'),
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { boxWidth: 10, usePointStyle: true } }
+                    }
+                }
+            });
+        }
+    });
+    {% endif %}
+
+    // --- 2. Heatmap & Live Tracking Logic ---
+    {% if has_tracking %}
+    let trackingData = null;
+    let isPlaying = false;
+    let playbackInterval;
+    let expStart = 0;
+    let expEnd = 0;
+    let expDuration = 0;
+    
+    // Generate distinct colors for participants
+    const personColors = {};
+    const colorPalette = [
+    '#ed8936', '#f97316', '#fb923c', '#fbbf24', '#fcd34d',
+    '#bfdbfe', '#93c5fd', '#60a5fa', '#3b82f6', '#1d4ed8'
+    ];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            const response = await fetch(`/api/experiment/{{ experiment.id }}/tracking_data`);
+            if(!response.ok) throw new Error('Data fetch failed');
+            trackingData = await response.json();
+            initializeTracking();
+        } catch (e) {
+            console.error("Tracking data error:", e);
+        }
+    });
+
+    function initializeTracking() {
+        if(!trackingData || !trackingData.people) return;
+        
+        // Assign colors
+        trackingData.people.forEach((p, idx) => {
+            personColors[p.person_id] = colorPalette[idx % colorPalette.length];
+        });
+
+        calculateTimings();
+        updateHeatmapStats();
+        
+        const slider = document.getElementById('timelineSlider');
+        const playBtn = document.getElementById('playBtn');
+        
+        slider.addEventListener('input', (e) => {
+            const pct = e.target.value / 1000;
+            updatePlayback(pct);
+        });
+
+        playBtn.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            playBtn.innerHTML = isPlaying ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play" style="margin-left:2px;"></i>';
+            
+            if(isPlaying) {
+                playbackInterval = setInterval(() => {
+                    let val = parseInt(slider.value);
+                    if(val >= 1000) val = 0;
+                    slider.value = val + 5; // Speed
+                    updatePlayback(slider.value / 1000);
+                }, 50);
+            } else {
+                clearInterval(playbackInterval);
+            }
+        });
+    }
+
+    function calculateTimings() {
+        let minT = Infinity, maxT = 0;
+        trackingData.people.forEach(p => {
+            if(p.visits) p.visits.forEach(v => {
+                const inT = new Date(v.timestamp_in).getTime();
+                const outT = new Date(v.timestamp_out).getTime();
+                if(inT < minT) minT = inT;
+                if(outT > maxT) maxT = outT;
+            });
+        });
+        
+        if (minT !== Infinity) {
+            expStart = minT;
+            expEnd = maxT;
+            expDuration = maxT - minT;
+        }
+    }
+
+    function updatePlayback(pct) {
+        const currentTimestamp = expStart + (expDuration * pct);
+        
+        // Update Time
+        const elapsedSec = Math.floor((currentTimestamp - expStart) / 1000);
+        const m = Math.floor(elapsedSec / 60);
+        const s = elapsedSec % 60;
+        document.getElementById('currentTime').innerText = `${m}:${s.toString().padStart(2, '0')}`;
+        
+        renderLiveDots(currentTimestamp);
+    }
+
+    function renderLiveDots(timestamp) {
+        const container = document.getElementById('activePeople');
+        container.innerHTML = '';
+        
+        // Define Camera Positions and spreads to match detection-tracking.html logic
+        const cameraPositions = {
+            'CAM_01': { x: 535, y: 535, spreadX: -1, spreadY: -1 },
+            'CAM_02': { x: 535, y: 300, spreadX: -1, spreadY: 0 },
+            'CAM_03': { x: 65, y: 65, spreadX: 1, spreadY: 1 },
+            'CAM_04': { x: 65, y: 300, spreadX: 1, spreadY: 0 }
+        };
+        
+        // Group Active dots by Camera
+        const activeByCamera = {};
+        
+        trackingData.people.forEach((p, pidx) => {
+            if(!p.visits) return;
+            p.visits.forEach(v => {
+                const start = new Date(v.timestamp_in).getTime();
+                const end = new Date(v.timestamp_out).getTime();
+                
+                if(timestamp >= start && timestamp <= end) {
+                    if (!activeByCamera[v.camera_id]) activeByCamera[v.camera_id] = [];
+                    activeByCamera[v.camera_id].push({ person: p, personIdx: pidx });
+                }
+            });
+        });
+
+        // Render based on camera layout
+        Object.entries(activeByCamera).forEach(([camera, dots]) => {
+            const pos = cameraPositions[camera];
+            if (!pos) return;
+
+            dots.forEach((dotData, idx) => {
+                const row = Math.floor(idx / 3);
+                const col = idx % 3;
+                const spacing = 35;
+                
+                // Calculate position using the new SVG's layout logic
+                let cx = pos.x + (col * spacing + 50) * pos.spreadX;
+                let cy = pos.y + (row * spacing + 50) * pos.spreadY;
+                
+                // Bound to room rect
+                cx = Math.max(70, Math.min(530, cx));
+                cy = Math.max(70, Math.min(530, cy));
+
+                // Draw Dot
+                const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                circle.setAttribute("cx", cx);
+                circle.setAttribute("cy", cy);
+                circle.setAttribute("r", "12");
+                circle.setAttribute("fill", personColors[dotData.person.person_id] || '#6366f1');
+                circle.setAttribute("stroke", "white");
+                circle.setAttribute("stroke-width", "2");
+                circle.setAttribute("opacity", "0.9");
+                
+                // Draw Label
+                const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                text.setAttribute("x", cx);
+                text.setAttribute("y", cy + 4); 
+                text.setAttribute("text-anchor", "middle");
+                text.setAttribute("fill", "white");
+                text.setAttribute("font-size", "8");
+                text.setAttribute("font-weight", "600");
+                text.textContent = dotData.person.person_id.replace('P00','P').replace('P0', 'P');
+
+                container.appendChild(circle);
+                container.appendChild(text);
+            });
+        });
+    }
+
+    function getHeatColor(normalizedValue) {
+        const colors = [
+            { pos: 0, r: 72, g: 187, b: 120 },    // Green
+            { pos: 0.35, r: 234, g: 179, b: 8 },  // Yellow
+            { pos: 0.65, r: 237, g: 137, b: 54 }, // Orange
+            { pos: 1, r: 229, g: 62, b: 62 }      // Red
+        ];
+        
+        let lower = colors[0], upper = colors[colors.length - 1];
+        for (let i = 0; i < colors.length - 1; i++) {
+            if (normalizedValue >= colors[i].pos && normalizedValue <= colors[i + 1].pos) {
+                lower = colors[i];
+                upper = colors[i + 1];
+                break;
+            }
+        }
+        
+        const range = upper.pos - lower.pos;
+        const t = range === 0 ? 0 : (normalizedValue - lower.pos) / range;
+        
+        const r = Math.round(lower.r + (upper.r - lower.r) * t);
+        const g = Math.round(lower.g + (upper.g - lower.g) * t);
+        const b = Math.round(lower.b + (upper.b - lower.b) * t);
+        
+        return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    // --- 2. Update this Stats Function ---
+    function updateHeatmapStats() {
+        const zoneStats = { CAM_01: 0, CAM_02: 0, CAM_03: 0, CAM_04: 0 };
+        let totalTime = 0;
+        
+        // Calculate raw time per zone
+        trackingData.people.forEach(p => {
+            if(p.visits) p.visits.forEach(v => {
+                const dur = (new Date(v.timestamp_out) - new Date(v.timestamp_in)) / 1000;
+                if(zoneStats[v.camera_id] !== undefined) {
+                    zoneStats[v.camera_id] += dur;
+                    totalTime += dur;
+                }
+            });
+        });
+
+        const cameras = ['CAM_01', 'CAM_02', 'CAM_03', 'CAM_04'];
+        const activityScores = cameras.map(cam => zoneStats[cam]);
+        const maxScore = Math.max(...activityScores);
+        const minScore = Math.min(...activityScores);
+        
+        // Heatmap Gradient IDs corresponding to cameras 1-4
+        const heatGradIds = ['heatGrad1', 'heatGrad2', 'heatGrad3', 'heatGrad4'];
+        const dotIds = ['camDot1', 'camDot2', 'camDot3', 'camDot4'];
+
+        // 1. Update SVG Gradients (Visual Heatmap)
+        cameras.forEach((cam, idx) => {
+            const val = zoneStats[cam];
+            // Normalize value 0 to 1 based on min/max in this session
+            const normalizedIntensity = maxScore > minScore ? (val - minScore) / (maxScore - minScore) : 0;
+            const color = getHeatColor(normalizedIntensity);
+            const baseOpacity = maxScore > 0 ? 0.3 + normalizedIntensity * 0.5 : 0.15;
+            
+            // Update gradient definition
+            const grad = document.getElementById(heatGradIds[idx]);
+            if(grad) {
+                grad.innerHTML = `
+                    <stop offset="0%" stop-color="${color}" stop-opacity="${baseOpacity}"/>
+                    <stop offset="50%" stop-color="${color}" stop-opacity="${baseOpacity * 0.5}"/>
+                    <stop offset="80%" stop-color="${color}" stop-opacity="${baseOpacity * 0.15}"/>
+                    <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+                `;
+            }
+
+            // Update Camera Dot Color
+            const dot = document.getElementById(dotIds[idx]);
+            if(dot) dot.setAttribute('fill', color);
+        });
+
+        // 2. Update Statistics Table
+        const tbody = document.getElementById('zoneStatsBody');
+        tbody.innerHTML = '';
+        cameras.forEach((cam, idx) => {
+            const time = zoneStats[cam];
+            const pct = totalTime > 0 ? (time / totalTime * 100).toFixed(1) : 0;
+            const normalizedIntensity = maxScore > minScore ? (time - minScore) / (maxScore - minScore) : 0;
+            const color = getHeatColor(normalizedIntensity);
+            
+            // Clean up camera names for display (CAM_01 -> CAM 01)
+            const camName = cam.replace('_', ' ');
+
+            tbody.innerHTML += `
+                <tr>
+                    <td>${camName}</td>
+                    <td>
+                        <div class="progress-bg">
+                            <div class="progress-fill" style="width: ${pct}%; background: ${color};"></div>
+                        </div>
+                    </td>
+                    <td class="text-end fw-bold" style="color: ${color};">${pct}%</td>
+                </tr>
+            `;
+        });
+    }
+    {% endif %}
+</script>
+{% endblock %}

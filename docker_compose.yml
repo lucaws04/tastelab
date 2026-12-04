@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  flask-dashboard:
+    image: nlp9/tastelab-dashboard:latest
+    container_name: nlp9-dashboard
+    ports:
+      - "3135:5000"  # Using port 3135 from your assigned range
+    environment:
+      - FLASK_ENV=production
+      - FLASK_APP=main_docker.py
+      - SECRET_KEY=${SECRET_KEY:-change-this-in-production}
+    volumes:
+      - /data/docker_volumes/portainer/2025_y2d/NLP9/dashboard-data:/app
+      - /data/docker_volumes/portainer/2025_y2d/NLP9/dashboard-static:/app/static
+    restart: unless-stopped
+    networks:
+      - nlp9-network
+
+networks:
+  nlp9-network:
+    driver: bridge

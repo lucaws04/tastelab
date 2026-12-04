@@ -1,0 +1,11 @@
+# Example rclone configuration for the TasteLab pipeline.
+# Copy this file to rclone.conf and fill in your own MinIO details.
+# rclone.conf itself is ignored by git: never commit real credentials.
+
+[tastelab]
+type = s3
+provider = Minio
+endpoint = http://<minio-host>:9000
+acl = private
+access_key_id = <your-access-key>
+secret_access_key = <your-secret-key>

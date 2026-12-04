@@ -1,0 +1,123 @@
+# Requirements for Whisper School 2.0
+# Python 3.8-3.11 recommended (tested with Python 3.10)
+
+# ============================================================================
+# Core Dependencies
+# ============================================================================
+
+# PyTorch and TorchAudio (REQUIRED for NeMo speaker diarization)
+# Install with CUDA support for GPU acceleration, or CPU-only version
+# For Windows, use: pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu118
+torch>=2.0.0
+torchaudio>=2.0.0
+
+# NumPy and scientific computing
+numpy>=1.24.0
+scipy>=1.10.0
+
+# ============================================================================
+# NVIDIA NeMo Toolkit (REQUIRED for ASR and Speaker Diarization)
+# ============================================================================
+
+# Main NeMo toolkit - installs ASR models and Titanet speaker model
+# The [all] extra includes all collections (ASR, NLP, TTS, etc.)
+nemo_toolkit[all]>=1.20.0
+
+# NeMo core dependencies
+omegaconf>=2.3.0
+hydra-core>=1.3.0
+pytorch-lightning>=2.0.0
+lightning>=2.0.0
+
+# Audio processing for NeMo
+librosa>=0.10.0
+soundfile>=0.12.0
+
+# NeMo additional dependencies (automatically installed with nemo_toolkit[all])
+# Listed here for reference and troubleshooting:
+# - lhotse: Audio data handling
+# - einops: Tensor operations
+# - kaldialign: Alignment utilities
+# - pyannote.core: Speaker diarization support
+# - pyannote.audio: Audio processing for diarization
+# - braceexpand: Path expansion utilities
+# - webdataset: Dataset handling
+# - jiwer: Word error rate metrics
+# - editdistance: String distance metrics
+# - ipython: Interactive Python (required by NeMo)
+# - fiddle: Configuration management
+# - cloudpickle: Serialization
+
+# ============================================================================
+# Faster Whisper (for Word-Level Timestamps)
+# ============================================================================
+
+faster-whisper>=0.9.0
+
+# ============================================================================
+# HuggingFace Transformers (for Summarization)
+# ============================================================================
+
+transformers>=4.30.0
+tokenizers>=0.13.0
+safetensors>=0.3.0
+
+# Sentence Transformers (for RAG in summarization)
+sentence-transformers>=2.2.0
+
+# ============================================================================
+# Speaker Diarization (Clustering)
+# ============================================================================
+
+scikit-learn>=1.3.0  # K-means clustering for speaker assignment
+
+# ============================================================================
+# Audio/Video Processing
+# ============================================================================
+
+# Voice Activity Detection (VAD) - fast GPU-accelerated VAD
+silero-vad>=4.0.0
+
+# YouTube download support
+yt-dlp>=2023.1.0
+
+# ============================================================================
+# Utility Dependencies
+# ============================================================================
+
+# Path handling and file operations
+pathlib  # Included in Python 3.4+, listed for clarity
+
+# JSON handling (included in Python standard library)
+# json - included in Python standard library
+
+# Type hints (included in Python 3.5+, listed for clarity)
+typing-extensions>=4.0.0  # For older Python versions
+
+# ============================================================================
+# Optional Dependencies
+# ============================================================================
+
+# Streamlit (for web interface, if using streamlit_app.py)
+# streamlit>=1.28.0
+
+# ============================================================================
+# Installation Notes
+# ============================================================================
+
+# Windows Installation:
+# 1. Install Visual C++ Redistributables: https://aka.ms/vs/17/release/vc_redist.x64.exe
+# 2. For GPU support, install PyTorch with CUDA:
+#    pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu118
+# 3. Then install other requirements:
+#    pip install -r requirements.txt
+#
+# Linux/Mac Installation:
+# 1. Install FFmpeg: sudo apt-get install ffmpeg (Linux) or brew install ffmpeg (Mac)
+# 2. Install requirements: pip install -r requirements.txt
+#
+# Virtual Environment (Recommended):
+# python -m venv .venv
+# source .venv/bin/activate  # Linux/Mac
+# .venv\Scripts\activate     # Windows
+# pip install -r requirements.txt

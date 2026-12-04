@@ -1,0 +1,449 @@
+/* ==================== Navigation ==================== */
+.page-navigation {
+    margin-bottom: 1.5rem;
+}
+
+/* ==================== AI Summary Card ==================== */
+.nlp-card {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0; 
+    height: auto;
+    border: 1px solid rgba(0,0,0,0.02);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.nlp-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+}
+
+.card-grow {
+    flex: 1; 
+    min-height: 0;
+}
+
+.nlp-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #2d3748;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* ==================== Metric Cards ==================== */
+.metrics-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.metric-card {
+    background: white;
+    border-radius: 16px;
+    padding: 1.5rem;
+    border: 1px solid #FFEBD6;
+    box-shadow: 0 4px 6px rgba(237, 137, 54, 0.04);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.metric-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    flex-shrink: 0;
+}
+
+.metric-card.amber .metric-icon {
+    background: rgba(252, 211, 77, 0.15);
+    color: #fcd34d;
+}
+
+.metric-card.orange .metric-icon {
+    background: rgba(237, 137, 54, 0.15);
+    color: #ed8936;
+}
+
+.metric-card.light .metric-icon {
+    background: rgba(246, 173, 85, 0.15);
+    color: #f6ad55;
+}
+
+.metric-card.deep .metric-icon {
+    background: rgba(192, 86, 33, 0.15);
+    color: #c05621;
+}
+
+.metric-card.coral .metric-icon {
+    background: rgba(245, 101, 101, 0.15);
+    color: #f56565;
+}
+
+.metric-info .label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #718096;
+    text-transform: uppercase;
+}
+
+.metric-info .value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #2d3748;
+    line-height: 1.1;
+}
+
+
+/* ==================== Comparison Grid ==================== */
+.comparison-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    align-items: start;
+}
+
+
+/* ==================== Panel Cards ==================== */
+.panel-card {
+    background: white;
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
+    overflow: hidden;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fffaf0;
+}
+
+.panel-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #2d3748;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.panel-title i {
+    color: #ed8936;
+}
+
+.panel-body {
+    padding: 1.5rem;
+    flex: 1;
+}
+
+
+/* ==================== Heatmap ==================== */
+.heatmap-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+
+.heatmap-svg {
+    width: 100%;
+    height: 100%;
+}
+
+
+/* ==================== Timeline Controls ==================== */
+.timeline-control-box {
+    background: #f8fafc;
+    padding: 1rem;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+}
+
+.playback-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.btn-play {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #ed8936;
+    color: white;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-play:hover {
+    background: #dd6b20;
+    transform: scale(1.05);
+}
+
+input[type=range] {
+    flex: 1;
+    height: 6px;
+    background: #cbd5e1;
+    border-radius: 3px;
+    appearance: none;
+}
+
+input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ed8936;
+    cursor: pointer;
+    box-shadow: 0 0 0 2px white;
+}
+
+
+/* ==================== Zone Table ==================== */
+.zone-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    margin-top: 1rem;
+}
+
+.zone-table th {
+    text-align: left;
+    padding: 8px;
+    color: #718096;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+}
+
+.zone-table td {
+    padding: 8px;
+    border-top: 1px solid #f0f0f0;
+    color: #2d3748;
+}
+
+.progress-bg {
+    width: 100%;
+    height: 6px;
+    background: #edf2f7;
+    border-radius: 3px;
+}
+
+.progress-fill {
+    height: 100%;
+    background: #ed8936;
+    border-radius: 3px;
+}
+
+
+/* ==================== Transcription ==================== */
+.transcript-box {
+    height: 350px;
+    overflow-y: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 1rem;
+    background: #fcfcfc;
+    margin-bottom: 1.5rem;
+}
+
+.transcript-item {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.t-time {
+    font-size: 0.8rem;
+    color: #a0aec0;
+    font-family: monospace;
+    min-width: 45px;
+    padding-top: 4px;
+}
+
+.t-content {
+    flex: 1;
+}
+
+.t-text {
+    font-size: 0.95rem;
+    color: #2d3748;
+    line-height: 1.6;
+    margin: 0;
+}
+
+
+/* ==================== Emotion Tags ==================== */
+.emotion-tag {
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    margin-top: 4px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.tag-happy {
+    background: #e6fffa;
+    color: #38b2ac;
+}
+
+.tag-sad {
+    background: #ebf8ff;
+    color: #4299e1;
+}
+
+.tag-neutral {
+    background: #f7fafc;
+    color: #718096;
+}
+
+.tag-angry {
+    background: #fff5f5;
+    color: #e53e3e;
+}
+
+
+/* ==================== Keywords ==================== */
+.keywords-area {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.kw-pill {
+    background: white;
+    border: 1px solid #e2e8f0;
+    color: #4a5568;
+    padding: 0.4rem 0.8rem;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+
+/* ==================== List Items ==================== */
+.mini-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.list-item-mini {
+    background: #fffaf0;
+    border: 1px solid #FFEBD6;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    color: #2d3748;
+}
+
+.question-item-mini {
+    display: flex;
+    align-items: start;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem;
+    background: #fffaf0;
+    border-radius: 6px;
+}
+
+.q-text {
+    font-size: 0.9rem;
+    color: #2d3748;
+    font-weight: 500;
+}
+
+
+/* ==================== Charts ==================== */
+.chart-wrapper {
+    height: 200px;
+    display: flex;
+    justify-content: center;
+    margin-bottom: 1rem;
+}
+
+
+/* ==================== Action Buttons ==================== */
+.action-area {
+    margin-top: auto;
+    padding-top: 1rem;
+}
+
+.btn-feature {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 1rem;
+    background: white;
+    color: #ed8936;
+    border: 2px solid #ed8936;
+    border-radius: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.3s ease;
+}
+
+.btn-feature:hover {
+    background: #ed8936;
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(237, 137, 54, 0.3);
+}
+
+
+/* ==================== Empty State ==================== */
+.empty-state-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 300px;
+    text-align: center;
+    color: #a0aec0;
+}
+
+.empty-state-panel i {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    color: #e2e8f0;
+}
+
+
+/* ==================== Responsive ==================== */
+@media (max-width: 1200px) {
+    .comparison-grid {
+        grid-template-columns: 1fr;
+    }
+}

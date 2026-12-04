@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<br/>
+<center>
+    <img src="{{ url_for('static', filename='images/500.jpg') }}" alt="500 - internal server error" height="450">
+    <h1>500 ERROR</h1>
+    <p> Something went wrong on our side - Try again...</p>
+    <button class="btn btn-primary" onclick="window.history.back()">Go Back</button>
+</center>
+<br/><br/><br/><br/>
+
+{% endblock %}

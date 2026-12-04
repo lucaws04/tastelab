@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}Help & Support{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/help.css') }}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    
+    <div class="header-section">
+        <div class="header-content">
+            <div class="dashboard-section">
+                <h1 class="dashboard-title">Help Center</h1>
+                <p class="dashboard-subtitle">Guides, workflows, and support for the TasteLab platform.</p>
+            </div>
+            
+            <div class="search-wrapper">
+                <i class="fas fa-search search-icon-inside"></i>
+                <input type="text" id="helpSearch" class="search-input" placeholder="Search (e.g. 'Sync', 'Labeling', 'Privacy')...">
+            </div>
+        </div>
+    </div>
+        
+    <div class="help-topic-grid">
+        <a href="#data-sync" class="topic-card orange">
+            <div class="topic-icon"><i class="fas fa-sync"></i></div>
+            <div class="topic-title">Data & Syncing</div>
+            <div class="topic-desc">How to retrieve video data from external storage.</div>
+        </a>
+        
+        <a href="#manual-annotation-guide" class="topic-card deep">
+            <div class="topic-icon"><i class="fas fa-tags"></i></div>
+            <div class="topic-title">Manual Annotation</div>
+            <div class="topic-desc">Vital steps for training the tracking model.</div>
+        </a>
+        
+        <a href="#analysis-results" class="topic-card light">
+            <div class="topic-icon"><i class="fas fa-chart-line"></i></div>
+            <div class="topic-title">Analysis & Results</div>
+            <div class="topic-desc">Interpreting heatmaps and sentiment graphs.</div>
+        </a>
+        
+        <a href="#troubleshooting" class="topic-card coral">
+            <div class="topic-icon"><i class="fas fa-life-ring"></i></div>
+            <div class="topic-title">FAQ & Support</div>
+            <div class="topic-desc">Common questions and processing delays.</div>
+        </a>
+
+        <a href="#legal-compliance" class="topic-card slate">
+            <div class="topic-icon"><i class="fas fa-scale-balanced"></i></div>
+            <div class="topic-title">Legal & Privacy</div>
+            <div class="topic-desc">Terms of Service and Privacy Policy information.</div>
+        </a>
+    </div>
+
+    <div id="data-sync" class="faq-section content-card">
+        <div class="section-header">
+            <i class="fas fa-database"></i>
+            <h2>Data Synchronization</h2>
+        </div>
+        <div class="accordion" id="accordionSync">
+            <div class="accordion-item search-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#syncOne">
+                        Where is my data?
+                    </button>
+                </h2>
+                <div id="syncOne" class="accordion-collapse collapse" data-bs-parent="#accordionSync">
+                    <div class="accordion-body">
+                        <p>All video and sensor data is securely stored on an external platform (MinIO). The dashboard does not hold this data automatically.</p>
+                        <p>To view your latest experiments, you must <strong>retrieve</strong> the data:</p>
+                        <ol>
+                            <li>Locate the <strong>Sync Data</strong> button (usually found in the experiment overview <i class="fas fa-sync"></i>).</li>
+                            <li>Click the button once.</li>
+                            <li>The system will fetch new data from MinIO and populate the local database.</li>
+                        </ol>
+                        <div class="note-box">
+                            <i class="fas fa-info-circle"></i> <strong>Note:</strong> The system also performs an automatic sync every 24 hours. If you just finished an experiment, use the manual button to see it immediately.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="manual-annotation-guide" class="faq-section content-card">
+        <div class="section-header">
+            <i class="fas fa-user-tag"></i>
+            <h2>Manual Annotation User Guide</h2>
+        </div>
+        <div class="intro-text mb-4">
+            <p>If your experiment involves Computer Vision (Detection & Tracking), you <strong>must</strong> manually label participants before the system can generate heatmaps or movement data.</p>
+        </div>
+
+        <div class="accordion" id="accordionAnnotation">
+            <div class="accordion-item search-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#annoOne">
+                        Step-by-Step Labeling Guide
+                    </button>
+                </h2>
+                <div id="annoOne" class="accordion-collapse collapse show" data-bs-parent="#accordionAnnotation">
+                    <div class="accordion-body">
+                        <div class="step-list">
+                            <div class="step-item">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <strong>Start the Job</strong>
+                                    <p>Go to the Manual Annotation page. Find your experiment under "Pending Jobs" and click "Start Labeling".</p>
+                                </div>
+                            </div>
+                            <div class="step-item">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <strong>Set Participant Count (Critical)</strong>
+                                    <p>A popup will ask for the number of participants. You must enter the <strong>exact number</strong> of people who were in the room.</p>
+                                    <p class="text-danger small"><i class="fas fa-exclamation-triangle"></i> Incorrect counts will corrupt the tracking data.</p>
+                                </div>
+                            </div>
+                            <div class="step-item">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <strong>Assign Identities</strong>
+                                    <p>You will see a series of images (crops). Determine who the person is and assign them a number (e.g., Person 1, Person 2).</p>
+                                    <ul>
+                                        <li><strong>Consistency is key:</strong> The person you label as "Person 1" in the first image must be "Person 1" in all subsequent images.</li>
+                                        <li>Do not group different people into the same ID.</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="step-item">
+                                <div class="step-number">4</div>
+                                <div class="step-content">
+                                    <strong>Training the Model</strong>
+                                    <p>Once you finish labeling, the data is sent to our processing pipeline (Dagster). The AI model will train on your inputs to learn who is who.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-item search-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#annoTwo">
+                        When will I see the results?
+                    </button>
+                </h2>
+                <div id="annoTwo" class="accordion-collapse collapse" data-bs-parent="#accordionAnnotation">
+                    <div class="accordion-body">
+                        <p>After you finish manual labeling, the system needs time to process the video and generate the tracking paths.</p>
+                        <div class="alert-box warning">
+                            <i class="fas fa-clock"></i> <strong>Processing Time:</strong> This process typically takes up to 1/2 hours.
+                        </div>
+                        <p>Once the processing is complete, the data will be available in MinIO. You will need to click the <strong>Sync Data</strong> button again to pull the final tracking results into your dashboard.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="analysis-results" class="faq-section content-card">
+        <div class="section-header">
+            <i class="fas fa-chart-area"></i>
+            <h2>Understanding Results</h2>
+        </div>
+        <div class="accordion" id="accordionAnalysis">
+            <div class="accordion-item search-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#analOne">
+                        How do I read the Heatmaps?
+                    </button>
+                </h2>
+                <div id="analOne" class="accordion-collapse collapse" data-bs-parent="#accordionAnalysis">
+                    <div class="accordion-body">
+                        <p>The heatmap visualizes the density of movement in the room based on the manual labeling you performed.</p>
+                        <ul>
+                            <li><span style="color:#e53e3e; font-weight:bold;">Red Areas:</span> High traffic. Participants spent a lot of time here.</li>
+                            <li><span style="color:#38a169; font-weight:bold;">Green/Blue Areas:</span> Low traffic. Participants passed through quickly.</li>
+                        </ul>
+                        <p>Use the <strong>Timeline Slider</strong> at the bottom of the tracking page to replay the movement and see where people were at specific timestamps.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="accordion-item search-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#analTwo">
+                        Sentiment & Emotions
+                    </button>
+                </h2>
+                <div id="analTwo" class="accordion-collapse collapse" data-bs-parent="#accordionAnalysis">
+                    <div class="accordion-body">
+                        <p>If audio was recorded, the dashboard uses NLP (Natural Language Processing) to determine the emotional tone of the conversation.</p>
+                        <ul>
+                            <li><i class="fas fa-circle text-success"></i> <strong>Positive:</strong> Happy, Excited, Grateful.</li>
+                            <li><i class="fas fa-circle text-danger"></i> <strong>Negative:</strong> Angry, Disgusted, Worried.</li>
+                            <li><i class="fas fa-circle text-secondary"></i> <strong>Neutral:</strong> Standard conversation.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="legal-compliance" class="faq-section content-card">
+        <div class="section-header">
+            <i class="fas fa-scale-balanced"></i>
+            <h2>Legal & Compliance</h2>
+        </div>
+        <div class="legal-intro">
+            <p>TasteLab is committed to transparency and the protection of your data. Below you can access our detailed legal policies.</p>
+        </div>
+        
+        <div class="legal-grid">
+            <div class="legal-card">
+                <div class="legal-icon"><i class="fas fa-user-shield"></i></div>
+                <div class="legal-content">
+                    <h4>Privacy Policy</h4>
+                    <p>Learn how we collect, store, and process your personal information, including details on data retention and your rights under GDPR.</p>
+                    <a href="{{ url_for('views.privacy_policy') }}" class="btn-legal">View Privacy Policy <i class="fas fa-arrow-right"></i></a>
+                </div>
+            </div>
+            
+            <div class="legal-card">
+                <div class="legal-icon"><i class="fas fa-file-contract"></i></div>
+                <div class="legal-content">
+                    <h4>Terms of Service</h4>
+                    <p>Review the agreement governing your use of TasteLab services, including acceptable use, intellectual property rights, and liability limitations.</p>
+                    <a href="{{ url_for('views.terms_of_service') }}" class="btn-legal">View Terms of Service <i class="fas fa-arrow-right"></i></a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="troubleshooting" class="support-footer">
+        <h3>Still having trouble?</h3>
+        <p>If data is not appearing after 24 hours, ensure you have clicked the "Sync" button. (<i class="fas fa-sync"></i>) </p>
+    </div>
+</div>
+
+<script>
+    // Search Functionality
+    document.getElementById('helpSearch').addEventListener('keyup', function() {
+        let filter = this.value.toLowerCase();
+        let items = document.querySelectorAll('.search-item');
+        let cards = document.querySelectorAll('.content-card');
+
+        items.forEach(function(item) {
+            let text = item.textContent.toLowerCase();
+            if (text.includes(filter)) {
+                item.style.display = "";
+                // Auto-expand accordion if searching specific terms
+                if(filter.length > 2) {
+                    let collapseDiv = item.querySelector('.accordion-collapse');
+                    if(collapseDiv && !collapseDiv.classList.contains('show')) {
+                        new bootstrap.Collapse(collapseDiv, { toggle: true });
+                    }
+                }
+            } else {
+                item.style.display = "none";
+            }
+        });
+
+        // Hide empty sections
+        cards.forEach(card => {
+            let visibleItems = card.querySelectorAll('.search-item[style=""]');
+            
+            // Check if card has .legal-card items (Legal section has different structure)
+            let legalItems = card.querySelectorAll('.legal-card');
+            
+            // If it's a regular FAQ card
+            if (visibleItems.length > 0) {
+                 if (filter !== "" && visibleItems.length === 0) {
+                    card.style.display = "none";
+                } else {
+                    card.style.display = "block";
+                }
+            } 
+            // If it's the legal card, simple text search on the card text
+            else if (legalItems.length > 0) {
+                 let text = card.textContent.toLowerCase();
+                 if (text.includes(filter)) {
+                     card.style.display = "block";
+                 } else if (filter !== "") {
+                     card.style.display = "none";
+                 }
+            }
+        });
+    });
+
+    // Smooth scroll for anchor links
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+            e.preventDefault();
+            const target = document.querySelector(this.getAttribute('href'));
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Add Experiment{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/experiments.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="header-section">
+        <div class="header-content">
+            <div class="dashboard-section">
+                <h1 class="dashboard-title">Add New Experiment</h1>
+                <p class="dashboard-subtitle">Create a new experiment</p>
+            </div>
+            <div class="header-actions">
+                <button type="button" class="close-btn" onclick="history.back()" title="Close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form Card -->
+    <div class="form-card">
+        <form method="POST" enctype="multipart/form-data">
+            
+            <!-- Basic Information Section -->
+            <div class="form-section">
+                <div class="section-header">
+                    <div class="section-icon">
+                        <i class="fas fa-info-circle"></i>
+                    </div>
+                    <h2 class="section-title">General Information</h2>
+                </div>
+                
+                <div class="form-group">
+                    <label for="title" class="form-label">Experiment Title</label>
+                    <input type="text" class="form-control" id="title" name="title" 
+                           placeholder="e.g., Coffee_taste_test" required>
+                    <div class="helper-text">A clear, descriptive title for your experiment</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="description" class="form-label">Description</label>
+                    <textarea class="form-control" id="description" name="description" 
+                              placeholder="Describe the experiment objectives, methodology, and any relevant details..." required></textarea>
+                    <div class="helper-text">Provide context about what you're testing and why</div>
+                </div>
+            </div>
+
+            <!-- Experiment Details Section -->
+            <div class="form-section">
+                <div class="section-header">
+                    <div class="section-icon">
+                        <i class="fas fa-chart-bar"></i>
+                    </div>
+                    <h2 class="section-title">Experiment Details</h2>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group-col">
+                        <label for="participants" class="form-label">Number of Participants</label>
+                        <input type="number" class="form-control" id="participants" name="participants" 
+                               placeholder="e.g., 10" min="1" required>
+                        <div class="helper-text">Total participants in this experiment</div>
+                    </div>
+
+                    <div class="form-group-col">
+                        <label for="duration" class="form-label">Duration (minutes)</label>
+                        <input type="number" class="form-control" id="duration" name="duration" 
+                               placeholder="e.g., 45" min="1" required>
+                        <div class="helper-text">How long the experiment takes</div>
+                    </div>
+
+                    <div class="form-group-col">
+                        <label for="date" class="form-label">Experiment Date</label>
+                        <input type="date" class="form-control" id="date" name="date" required>
+                        <div class="helper-text">When the experiment was conducted</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Categorization Section -->
+            <div class="form-section">
+                <div class="section-header">
+                    <div class="section-icon">
+                        <i class="fas fa-tags"></i>
+                    </div>
+                    <h2 class="section-title">Categorization</h2>
+                </div>
+
+                <div class="form-group">
+                    <label for="tags" class="form-label">Tags</label>
+                    <input type="text" class="form-control" id="tags" name="tags" 
+                           placeholder="e.g., beverage, taste, sensory, A/B-test">
+                    <div class="helper-text">Comma-separated tags to organize and filter your experiments</div>
+                </div>
+            </div>
+
+            <!-- Form Actions -->
+            <div class="form-actions">
+                <button type="button" class="btn-cancel" onclick="location.href='/experiments'">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button type="submit" class="btn-submit">
+                    <i class="fas fa-plus"></i> Create Experiment
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

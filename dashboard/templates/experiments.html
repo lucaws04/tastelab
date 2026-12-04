@@ -1,0 +1,445 @@
+{% extends "base.html" %}
+{% block title %} Experiments {% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/experiments.css') }}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="header-section">
+        <div class="header-content">
+            <div class="dashboard-section">
+                <h1 class="dashboard-title">Experiments Dashboard</h1>
+                <p class="dashboard-subtitle">Browse, analyze, and manage sensory testing experiments</p>
+            </div>
+            <div class="header-actions">
+                <form id="syncForm" method="POST" action="{{ url_for('views.manual_sync') }}" style="display: inline;">
+                    <button type="submit" class="btn btn-secondary" title="Sync Data">
+                        <i class="fas fa-sync"></i> Sync Data
+                    </button>
+                </form>
+                <button class="btn btn-primary" onclick="location.href='/experiments/add-experiment'">
+                    <i class="fas fa-plus"></i> New Experiment
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="tabs-container">
+        
+        <div class="tabs-nav">
+            <button class="tab-button active" onclick="openTab(event, 'recent')">
+                <i class="fas fa-clock"></i>
+                <span>Recent</span>
+            </button>
+            <button class="tab-button" onclick="openTab(event, 'completed')">
+                <i class="fas fa-list"></i>
+                <span>All Experiments</span>
+            </button>
+            <button class="tab-button" onclick="openTab(event, 'archived')">
+                <i class="fas fa-archive"></i>
+                <span>Archived</span>
+            </button>
+        </div>
+
+        <div id="recent" class="tab-content active">
+            <div class="tab-header">
+                <div class="tab-info">
+                    <h2 class="tab-title">Recent Experiments</h2>
+                    <p class="tab-description">Latest activity from the past 30 days</p>
+                </div>
+                
+                <div class="filter-group">
+                    <div class="search-wrapper">
+                        <i class="fas fa-search search-icon-inside"></i>
+                        <input type="text" id="experimentSearch" class="search-input" placeholder="Search experiments...">
+                    </div>
+                    
+                    <div class="dropdown">
+                        <button class="btn btn-filter dropdown-toggle" type="button" id="categoryDropdown" data-bs-toggle="dropdown">
+                            <i class="fas fa-filter"></i> <span class="filter-label">All Categories</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-scrollable">
+                            <li><a class="dropdown-item active" href="#" data-filter-type="category" data-value="">All Categories</a></li>
+                            {% for tag in tags %}
+                            <li><a class="dropdown-item" href="#" data-filter-type="category" data-value="{{ tag }}">{{ tag }}</a></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            {% if recent_experiments %}
+                <div class="experiments-grid">
+                {% for experiment in recent_experiments %}
+                    <div class="experiment-card" data-tags="{{ experiment.tags if experiment.tags else '' }}">
+                        <div class="card-header">
+                            <div class="card-title-section">
+                                <h3 class="card-title">{{ experiment.title }}</h3>
+                                <div class="card-header-meta">
+                                    <div class="card-date">
+                                        <i class="fas fa-calendar-alt"></i>
+                                        {{ experiment.date.strftime('%B %d, %Y') }}
+                                    </div>
+                                    <div class="analysis-indicators">
+                                        <div class="indicator-dot {{ 'active' if experiment.nlp_analysis else '' }}" title="Transcription Ready">
+                                            <i class="fa-solid fa-comment-dots"></i>
+                                        </div>
+                                        <div class="indicator-dot {{ 'active' if experiment.tracking_analysis else '' }}" title="Tracking Ready">
+                                            <i class="fas fa-video"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <p class="card-description">
+                            {{ experiment.description[:120] + '...' if experiment.description else 'No description provided.' }}
+                        </p>
+                        
+                        {% if experiment.tags %}
+                        <div class="tags-container">
+                            {% for tag in experiment.tags.split(',')[:3] %}
+                            <span class="tag">{{ tag.strip() }}</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        
+                        <div class="card-stats">
+                            <div class="stat-item">
+                                <i class="fas fa-users stat-icon-participant"></i>
+                                <div class="stat-content">
+                                    <div class="stat-value">{{ experiment.participant_count }}</div>
+                                    <div class="stat-label">Participants</div>
+                                </div>
+                            </div>
+                            <div class="stat-item">
+                                <i class="fas fa-clock stat-icon-clock"></i>
+                                <div class="stat-content">
+                                    <div class="stat-value">{{ experiment.format_duration() }}</div>
+                                    <div class="stat-label">Duration</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card-footer d-flex gap-2">
+                            <a href="{{ url_for('views.view_experiment', experiment_id=experiment.id) }}" class="btn btn-view flex-grow-1">
+                                View Results <i class="fas fa-arrow-right ms-1"></i>
+                            </a>
+                            <button class="btn-archive" onclick="updateStatus({{ experiment.id }}, 'Archived')" title="Archive Experiment">
+                                <i class="fas fa-archive"></i>
+                            </button>
+                        </div>
+                    </div> 
+                {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <div class="empty-icon"><i class="fas fa-flask"></i></div>
+                    <h3>No Recent Experiments</h3>
+                    <p>Recent experiments will appear here</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <div id="completed" class="tab-content">
+            <div class="tab-header">
+                <div class="tab-info">
+                    <h2 class="tab-title">Completed Experiments</h2>
+                    <p class="tab-description">Complete history of experiments</p>
+                </div>
+                
+                <div class="filter-group">
+                    <div class="search-wrapper">
+                        <i class="fas fa-search search-icon-inside"></i>
+                        <input type="text" class="search-input tab-search-input" placeholder="Search experiments...">
+                    </div>
+
+                    <div class="dropdown">
+                        <button class="btn btn-filter dropdown-toggle" type="button" id="periodDropdown" data-bs-toggle="dropdown">
+                            <i class="fas fa-calendar"></i> <span class="filter-label">All Dates</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-scrollable">
+                            <li><a class="dropdown-item active" href="#" data-filter-type="period" data-value="">All Dates</a></li>
+                            {% for period in date_periods %}
+                            <li><a class="dropdown-item" href="#" data-filter-type="period" data-value="{{ period }}">{{ period }}</a></li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            {% if all_experiments %}
+                <div class="experiments-grid">
+                {% for experiment in all_experiments %}
+                    <div class="experiment-card" 
+                         data-tags="{{ experiment.tags if experiment.tags else '' }}"
+                         data-period="{{ experiment.date.strftime('%B %Y') }}">
+                         
+                        <div class="card-header">
+                            <div class="card-title-section">
+                                <h3 class="card-title">{{ experiment.title }}</h3>
+                                <div class="card-header-meta">
+                                    <div class="card-date">
+                                        <i class="fas fa-calendar-alt"></i>
+                                        {{ experiment.date.strftime('%B %d, %Y') }}
+                                    </div>
+                                    <div class="analysis-indicators">
+                                        <div class="indicator-dot {{ 'active' if experiment.nlp_analysis else '' }}" title="Transcription Ready">
+                                            <i class="fa-solid fa-comment-dots"></i>
+                                        </div>
+                                        <div class="indicator-dot {{ 'active' if experiment.tracking_analysis else '' }}" title="Tracking Ready">
+                                            <i class="fas fa-video"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <p class="card-description">
+                            {{ experiment.description[:120] + '...' if experiment.description else 'No description provided.' }}
+                        </p>
+                        
+                        {% if experiment.tags %}
+                        <div class="tags-container">
+                            {% for tag in experiment.tags.split(',')[:3] %}
+                            <span class="tag">{{ tag.strip() }}</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        
+                        <div class="card-stats">
+                            <div class="stat-item">
+                                <i class="fas fa-users stat-icon-participant"></i>
+                                <div class="stat-content">
+                                    <div class="stat-value">{{ experiment.participant_count }}</div>
+                                    <div class="stat-label">Participants</div>
+                                </div>
+                            </div>
+                            <div class="stat-item">
+                                <i class="fas fa-clock stat-icon-clock"></i>
+                                <div class="stat-content">
+                                    <div class="stat-value">{{ experiment.format_duration() }}</div>
+                                    <div class="stat-label">Duration</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card-footer d-flex gap-2">
+                            <a href="{{ url_for('views.view_experiment', experiment_id=experiment.id) }}" class="btn btn-view flex-grow-1">
+                                View Results
+                            </a>
+                            <button class="btn-archive" onclick="updateStatus({{ experiment.id }}, 'Archived')" title="Archive Experiment">
+                                <i class="fas fa-archive"></i>
+                            </button>
+                        </div>
+                    </div> 
+                {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <div class="empty-icon"><i class="fas fa-clipboard-list"></i></div>
+                    <h3>No Experiments Yet</h3>
+                </div>
+            {% endif %}
+        </div>
+
+        <div id="archived" class="tab-content">
+            <div class="tab-header">
+                <div class="tab-info">
+                    <h2 class="tab-title">Archived Experiments</h2>
+                    <p class="tab-description">Historical experiments</p>
+                </div>
+                <div class="filter-group">
+                    <div class="search-wrapper">
+                        <i class="fas fa-search search-icon-inside"></i>
+                        <input type="text" class="search-input tab-search-input" placeholder="Search archive...">
+                    </div>
+                </div>
+            </div>
+
+            {% if archived_experiments %}
+                <div class="experiments-grid">
+                {% for experiment in archived_experiments %}
+                    <div class="experiment-card archived" data-tags="{{ experiment.tags if experiment.tags else '' }}">
+                        <div class="card-badge badge-archived">Archived</div>
+
+                        <div class="card-header">
+                            <div class="card-title-section">
+                                <h3 class="card-title">{{ experiment.title }}</h3>
+                                <div class="card-header-meta">
+                                    <div class="card-date">
+                                        <i class="fas fa-calendar-alt"></i>
+                                        {{ experiment.date.strftime('%B %d, %Y') }}
+                                    </div>
+                                    <div class="analysis-indicators">
+                                        <div class="indicator-dot {{ 'active' if experiment.nlp_analysis else '' }}" title="Transcription Ready">
+                                            <i class="fa-solid fa-comment-dots"></i>
+                                        </div>
+                                        <div class="indicator-dot {{ 'active' if experiment.tracking_analysis else '' }}" title="Tracking Ready">
+                                            <i class="fas fa-video"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <p class="card-description">
+                            {{ experiment.description[:120] + '...' if experiment.description else 'No description provided.' }}
+                        </p>
+                        
+                        <div class="card-stats">
+                            <div class="stat-item">
+                                <i class="fas fa-users stat-icon-participant"></i>
+                                <div class="stat-content">
+                                    <div class="stat-value">{{ experiment.participant_count }}</div>
+                                    <div class="stat-label">Participants</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card-footer d-flex gap-2">
+                            <a href="{{ url_for('views.view_experiment', experiment_id=experiment.id) }}" class="btn btn-view flex-grow-1">
+                                View Results
+                            </a>
+                            <button class="btn-restore" onclick="updateStatus({{ experiment.id }}, 'Completed')" title="Restore to Active">
+                                <i class="fas fa-undo"></i>
+                            </button>
+                        </div>
+                    </div> 
+                {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <div class="empty-icon"><i class="fas fa-archive"></i></div>
+                    <h3>No Archived Experiments</h3>
+                </div>
+            {% endif %}
+        </div>    
+    </div>
+</div>
+
+<div class="loading-overlay" id="syncOverlay">
+    <div class="loading-spinner"></div>
+    <p class="loading-text">Syncing with MinIO...</p>
+</div>
+
+<script>
+    // 1. Tab Switching Logic
+    function openTab(event, tabName) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+        
+        document.getElementById(tabName).classList.add('active');
+        event.currentTarget.classList.add('active');
+        
+        // Trigger filter immediately
+        filterExperiments();
+    }
+
+    // 2. Master Filter Function
+    function filterExperiments() {
+        const activeTab = document.querySelector('.tab-content.active');
+        if (!activeTab) return;
+
+        // Find the search input INSIDE the active tab
+        // Fallback to #experimentSearch if not found (for legacy support or if user is on Recent tab)
+        let searchInput = activeTab.querySelector('.tab-search-input');
+        if (!searchInput) {
+            searchInput = document.getElementById('experimentSearch'); // Default ID for Recent tab
+        }
+        
+        const searchTerm = searchInput ? searchInput.value.toLowerCase().trim() : '';
+        
+        const activeFilterBtn = activeTab.querySelector('.dropdown-item.active');
+        let filterType = 'none';
+        let filterValue = '';
+
+        if (activeFilterBtn) {
+            filterType = activeFilterBtn.getAttribute('data-filter-type'); 
+            filterValue = activeFilterBtn.getAttribute('data-value').toLowerCase();
+        }
+
+        const cards = activeTab.querySelectorAll('.experiment-card');
+
+        cards.forEach(card => {
+            const title = card.querySelector('.card-title')?.textContent.toLowerCase() || '';
+            const desc = card.querySelector('.card-description')?.textContent.toLowerCase() || '';
+            const tags = (card.getAttribute('data-tags') || '').toLowerCase();
+            const period = (card.getAttribute('data-period') || '').toLowerCase();
+
+            const matchesSearch = searchTerm === '' || 
+                                  title.includes(searchTerm) || 
+                                  desc.includes(searchTerm) || 
+                                  tags.includes(searchTerm);
+            
+            let matchesFilter = true;
+            if (filterType === 'category') {
+                matchesFilter = filterValue === '' || tags.includes(filterValue);
+            } else if (filterType === 'period') {
+                matchesFilter = filterValue === '' || period === filterValue;
+            }
+
+            if (matchesSearch && matchesFilter) {
+                card.style.display = '';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    }
+
+    // 3. Update Status (Archive/Restore)
+    async function updateStatus(experimentId, newStatus) {
+        const action = newStatus === 'Archived' ? 'archive' : 'restore';
+        if(!confirm(`Are you sure you want to ${action} this experiment?`)) return;
+
+        try {
+            const response = await fetch(`/api/experiment/${experimentId}/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: newStatus })
+            });
+
+            if (response.ok) {
+                window.location.reload(); 
+            } else {
+                alert('Failed to update status.');
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('An error occurred.');
+        }
+    }
+
+    // Event Listeners
+    document.addEventListener('DOMContentLoaded', function() {
+        // Attach listener to ALL search inputs (one per tab)
+        const inputs = document.querySelectorAll('.search-input');
+        inputs.forEach(input => {
+            input.addEventListener('keyup', filterExperiments);
+        });
+
+        // Dropdown Listeners
+        const dropdownItems = document.querySelectorAll('.dropdown-item');
+        
+        dropdownItems.forEach(item => {
+            item.addEventListener('click', function(e) {
+                e.preventDefault();
+                const parentDropdown = this.closest('.dropdown');
+                if(!parentDropdown) return;
+
+                parentDropdown.querySelectorAll('.dropdown-item').forEach(i => i.classList.remove('active'));
+                this.classList.add('active');
+                
+                const label = parentDropdown.querySelector('.filter-label');
+                if (label) label.textContent = this.textContent;
+                
+                filterExperiments();
+            });
+        });
+    });
+</script>
+{% endblock %}

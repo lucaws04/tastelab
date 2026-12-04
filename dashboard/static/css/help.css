@@ -1,0 +1,400 @@
+/* ==================== Layout & Grid ==================== */
+.content-wrapper {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+
+/* ==================== Search Bar ==================== */
+.search-wrapper {
+    position: relative;
+    width: 300px;
+}
+
+.search-input {
+    width: 100%;
+    padding: 0.75rem 1rem 0.75rem 2.8rem;
+    border: 2px solid #e9ecef;
+    background: #fff;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    color: #2d3748;
+    transition: all 0.3s ease;
+}
+
+.search-input::placeholder {
+    color: #a0aec0;
+}
+
+.search-input:focus {
+    outline: none;
+    border-color: #F4A261;
+    box-shadow: 0 0 0 3px rgba(244, 162, 97, 0.1);
+}
+
+.search-icon-inside {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #F4A261;
+    font-size: 1rem;
+    pointer-events: none;
+}
+
+
+/* ==================== Topic Cards ==================== */
+.help-topic-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+    position: relative;
+    z-index: 2;
+}
+
+.topic-card {
+    background: white;
+    border-radius: 16px;
+    padding: 2rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    text-decoration: none;
+    border: 1px solid #FFEBD6;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.topic-card:hover {
+    transform: translateY(-5px);
+    border-color: #ed8936;
+    box-shadow: 0 15px 35px rgba(237, 137, 54, 0.15);
+}
+
+.topic-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+    margin-bottom: 1rem;
+    transition: transform 0.3s ease;
+}
+
+.topic-card:hover .topic-icon {
+    transform: scale(1.1);
+}
+
+.topic-card.orange .topic-icon {
+    background: linear-gradient(135deg, #ed8936 0%, #dd6b20 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(237, 137, 54, 0.3);
+}
+
+.topic-card.light .topic-icon {
+    background: linear-gradient(135deg, #f6ad55 0%, #ed8936 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(246, 173, 85, 0.3);
+}
+
+.topic-card.deep .topic-icon {
+    background: linear-gradient(135deg, #c05621 0%, #9c4221 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(192, 86, 33, 0.3);
+}
+
+.topic-card.coral .topic-icon {
+    background: linear-gradient(135deg, #f56565 0%, #c53030 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(245, 101, 101, 0.3);
+}
+
+.topic-card.slate .topic-icon {
+    background: linear-gradient(135deg, #475569 0%, #334155 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(71, 85, 105, 0.3);
+}
+
+.topic-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #2d3748;
+    margin-bottom: 0.5rem;
+}
+
+.topic-desc {
+    font-size: 0.9rem;
+    color: #718096;
+    line-height: 1.5;
+}
+
+
+/* ==================== FAQ Sections ==================== */
+.faq-section {
+    background: white;
+    border-radius: 16px;
+    padding: 2.5rem;
+    margin-bottom: 2rem;
+    border: 1px solid #FFEBD6;
+    box-shadow: 0 4px 6px rgba(237, 137, 54, 0.02);
+    scroll-margin-top: 2rem;
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #fffaf0;
+}
+
+.section-header i {
+    font-size: 1.5rem;
+    color: #ed8936;
+}
+
+.section-header h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #2d3748;
+    margin: 0;
+}
+
+.intro-text {
+    font-size: 1.05rem;
+    color: #4a5568;
+    line-height: 1.6;
+}
+
+
+/* ==================== Accordion ==================== */
+.accordion-item {
+    border: 1px solid #edf2f7;
+    margin-bottom: 0.75rem;
+    border-radius: 8px !important;
+    overflow: hidden;
+}
+
+.accordion-button {
+    font-weight: 600;
+    color: #4a5568;
+    padding: 1.25rem;
+    background: white;
+    transition: all 0.2s;
+}
+
+.accordion-button:not(.collapsed) {
+    background-color: #fffaf0;
+    color: #c05621;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.125);
+}
+
+.accordion-button:focus {
+    box-shadow: none;
+    border-color: #FFEBD6;
+}
+
+.accordion-button::after {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23a0aec0'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+}
+
+.accordion-button:not(.collapsed)::after {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23ed8936'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+}
+
+.accordion-body {
+    padding: 1.5rem;
+    color: #4a5568;
+    line-height: 1.7;
+    background: white;
+}
+
+
+/* ==================== Content Boxes ==================== */
+.note-box,
+.alert-box {
+    margin-top: 1rem;
+    padding: 1rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+}
+
+.note-box {
+    background: #ebf8ff;
+    border-left: 4px solid #4299e1;
+    color: #2b6cb0;
+}
+
+.alert-box.warning {
+    background: #fffaf0;
+    border-left: 4px solid #ed8936;
+    color: #c05621;
+}
+
+
+/* ==================== Step List ==================== */
+.step-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.step-item {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+}
+
+.step-number {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    background: #ed8936;
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-top: 2px;
+}
+
+.step-content {
+    flex: 1;
+}
+
+.step-content strong {
+    display: block;
+    color: #2d3748;
+    margin-bottom: 0.25rem;
+    font-size: 1rem;
+}
+
+.step-content p {
+    margin-bottom: 0.5rem;
+}
+
+
+/* ==================== Legal Section ==================== */
+.legal-intro p {
+    color: #4a5568;
+    margin-bottom: 1.5rem;
+    font-size: 1.05rem;
+}
+
+.legal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+}
+
+.legal-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 2rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    transition: all 0.3s ease;
+}
+
+.legal-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.legal-icon {
+    font-size: 2rem;
+    color: #475569;
+    flex-shrink: 0;
+    background: #e2e8f0;
+    width: 50px;
+    height: 50px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.legal-content h4 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.legal-content p {
+    margin-bottom: 1rem;
+    color: #64748b;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.btn-legal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #475569;
+    font-weight: 600;
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: color 0.2s;
+}
+
+.btn-legal:hover {
+    color: #1e293b;
+    text-decoration: underline;
+}
+
+
+/* ==================== Footer ==================== */
+.support-footer {
+    text-align: center;
+    padding: 3rem 1rem;
+    margin-top: 3rem;
+    background: linear-gradient(135deg, #fffaf0 0%, #ffffff 100%);
+    border-radius: 16px;
+    border: 1px dashed #ed8936;
+}
+
+.support-footer h3 {
+    color: #2d3748;
+    margin-bottom: 0.5rem;
+}
+
+.support-footer p {
+    color: #718096;
+    margin-bottom: 1.5rem;
+}
+
+/* ==================== Responsive ==================== */
+@media (max-width: 992px) {
+    .header-content {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 1.5rem;
+    }
+
+    .search-wrapper {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .dashboard-section {
+        width: 100%;
+    }
+
+    .legal-card {
+        flex-direction: column;
+        text-align: center;
+        align-items: center;
+    }
+}

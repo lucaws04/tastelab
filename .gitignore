@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+flask_env/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Secrets and local configuration (see .env.example and config/rclone.conf.example)
+.env
+config/rclone.conf
+
+# Local databases and the Flask instance folder
+*.db
+*.sqlite3
+dashboard/instance/
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+
+# Recordings and pipeline outputs (they contain personal data)
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+transcripts/
+summaries/
+manual_check/
+sentiment_analysis/
+dashboard_data/
+pipeline_outputs/
+Total_Output*/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
