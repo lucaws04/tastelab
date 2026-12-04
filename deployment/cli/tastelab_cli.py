@@ -20,6 +20,11 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+RCLONE_MISSING = (
+    "rclone is not installed or not on PATH. "
+    "Use --no-download --no-upload to work without MinIO."
+)
+
 
 class VideoProcessor:
     def __init__(self, input_path, output_path, config_path):
@@ -43,6 +48,9 @@ class VideoProcessor:
             return True
         except subprocess.CalledProcessError as e:
             logger.error(f"✗ Download failed: {e.stderr}")
+            return False
+        except FileNotFoundError:
+            logger.error(RCLONE_MISSING)
             return False
 
     def download_new_videos(self, remote_bucket="tastelab-videos/"):
@@ -93,6 +101,9 @@ class VideoProcessor:
         except subprocess.CalledProcessError as e:
             logger.error(f"✗ Failed to list MinIO files: {e.stderr}")
             return 0
+        except FileNotFoundError:
+            logger.error(RCLONE_MISSING)
+            return 0
 
     def upload_to_minio(self, local_path, remote_path):
         """Upload files to MinIO using rclone"""
@@ -110,6 +121,9 @@ class VideoProcessor:
             return True
         except subprocess.CalledProcessError as e:
             logger.error(f"✗ Upload failed: {e.stderr}")
+            return False
+        except FileNotFoundError:
+            logger.error(RCLONE_MISSING)
             return False
 
     def upload_processed_session(
@@ -419,14 +433,14 @@ def process(input, output, dry_run, download, bucket, upload, upload_bucket):
         if not dry_run:
             click.echo(f"   ✅ Created session in {metadata['timestamp'][:10]}/")
 
-            # Construct the session folder path for upload
-            timestamp = session_data["timestamp"]
-            safe_name = re.sub(r"[^\w\s-]", "", experiment).strip().replace(" ", "_")
-            session_folder_name = f"session_{timestamp.strftime('%H%M')}_{safe_name}"
-            date_folder = output_path / timestamp.strftime("%Y-%m-%d")
-            session_folder = date_folder / session_folder_name
+        # Construct the session folder path for upload (also counted in dry-run mode)
+        timestamp = session_data["timestamp"]
+        safe_name = re.sub(r"[^\w\s-]", "", experiment).strip().replace(" ", "_")
+        session_folder_name = f"session_{timestamp.strftime('%H%M')}_{safe_name}"
+        date_folder = output_path / timestamp.strftime("%Y-%m-%d")
+        session_folder = date_folder / session_folder_name
 
-            processed_session_folders.append(session_folder)
+        processed_session_folders.append(session_folder)
 
     # Upload processed sessions to MinIO if enabled
     if upload and not dry_run and processed_session_folders:
