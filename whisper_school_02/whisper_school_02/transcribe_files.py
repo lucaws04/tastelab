@@ -1917,15 +1917,6 @@ def compute_word_speakers(
             distances = cdist(X, km.cluster_centers_)
             print(f"[spk-word] Recalculated distances: shape={distances.shape}, k={k}")
         
-        # #region agent log
-        try:
-            log_path = Path(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log')
-            log_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(log_path, 'a', encoding='utf-8') as f:
-                f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"A","location":"transcribe_files.py:1550","message":"After KMeans clustering","data":{"k":int(k),"num_speakers":num_speakers,"labels_before":list(map(int, labels[:10])) if len(labels) > 10 else list(map(int, labels)),"unique_labels_before":sorted(list(map(int, set(labels)))),"distances_shape":list(distances.shape) if hasattr(distances, 'shape') else None},"timestamp":int(time.time()*1000)}) + '\n')
-        except Exception as e:
-            print(f"[debug] Logging failed: {e}")
-        # #endregion
         
         # Debug: check labels before normalization
         unique_labels_before = sorted(set(labels))
@@ -1938,14 +1929,6 @@ def compute_word_speakers(
         labels = np.array([label_normalization_map[int(lab)] for lab in labels])
         actual_k = len(unique_labels)
         
-        # #region agent log
-        try:
-            log_path = Path(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log')
-            with open(log_path, 'a', encoding='utf-8') as f:
-                f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"B","location":"transcribe_files.py:1565","message":"After label normalization","data":{"actual_k":int(actual_k),"k":int(k),"num_speakers":num_speakers,"unique_labels_after":sorted(list(map(int, set(labels)))),"label_dist_after":dict(Counter(labels)),"normalization_map":{str(k):v for k,v in label_normalization_map.items()}},"timestamp":int(time.time()*1000)}) + '\n')
-        except Exception as e:
-            print(f"[debug] Logging failed: {e}")
-        # #endregion
         
         # Debug: check labels after normalization
         print(f"[spk-word] DEBUG: Labels after normalization: {sorted(set(labels))}, actual_k={actual_k}")
@@ -2034,14 +2017,6 @@ def compute_word_speakers(
         # Debug: verify distances shape
         print(f"[spk-word] Distances shape: {distances.shape}, expected: ({len(X)}, {k})")
         
-        # #region agent log
-        try:
-            log_path = Path(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log')
-            with open(log_path, 'a', encoding='utf-8') as f:
-                f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"A","location":"transcribe_files.py:1625","message":"Final clustering state","data":{"k":int(k),"num_speakers":num_speakers,"actual_k":int(actual_k),"cluster_sizes":dict(cluster_sizes),"distances_shape":list(distances.shape),"unique_labels":sorted(list(map(int, set(labels))))},"timestamp":int(time.time()*1000)}) + '\n')
-        except Exception as e:
-            print(f"[debug] Logging failed: {e}")
-        # #endregion
         
     except Exception as e:
         print(f"[spk-word] ERROR: KMEANS CLUSTERING FAILED")
@@ -2058,14 +2033,6 @@ def compute_word_speakers(
     # Create a mapping from word index to embedding index for O(1) lookup
     word_to_emb_idx = {word_idx: emb_idx for emb_idx, word_idx in enumerate(word_indices)}
     
-    # #region agent log
-    try:
-        log_path = Path(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log')
-        with open(log_path, 'a', encoding='utf-8') as f:
-            f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"C","location":"transcribe_files.py:1617","message":"Before mapping labels to words","data":{"total_words":len(words),"total_embeddings":len(labels),"word_indices_len":len(word_indices),"word_to_emb_idx_sample":{str(k):v for k,v in list(word_to_emb_idx.items())[:5]},"k":int(k),"labels_sample":list(map(int, labels[:10])) if len(labels) > 10 else list(map(int, labels))},"timestamp":int(time.time()*1000)}) + '\n')
-    except Exception as e:
-        print(f"[debug] Logging failed: {e}")
-    # #endregion
     
     words_with_speaker = []
     label_distribution = Counter()
@@ -2076,15 +2043,6 @@ def compute_word_speakers(
                 lab = int(labels[emb_idx])
                 label_distribution[lab] = label_distribution.get(lab, 0) + 1
                 
-                # #region agent log
-                if i < 10:
-                    try:
-                        log_path = Path(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log')
-                        with open(log_path, 'a', encoding='utf-8') as f:
-                            f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"C","location":"transcribe_files.py:1630","message":"Mapping word to label","data":{"word_idx":i,"word_text":w.get('text','?'),"emb_idx":int(emb_idx),"label":int(lab),"k":int(k),"labels_len":len(labels)},"timestamp":int(time.time()*1000)}) + '\n')
-                    except Exception:
-                        pass
-                # #endregion
                 
                 # Debug first few words
                 if i < 5:
@@ -2109,15 +2067,6 @@ def compute_word_speakers(
                     
                     # Verify shape matches k
                     if len(dist_row) != k:
-                        # #region agent log
-                        if i < 10:
-                            try:
-                                log_path = Path(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log')
-                                with open(log_path, 'a', encoding='utf-8') as f:
-                                    f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"D","location":"transcribe_files.py:1645","message":"Distance shape mismatch","data":{"word_idx":i,"dist_row_len":len(dist_row),"k":int(k)},"timestamp":int(time.time()*1000)}) + '\n')
-                            except Exception:
-                                pass
-                        # #endregion
                         print(f"[spk-word] ERROR: dist_row length {len(dist_row)} != k {k} for word {i}")
                         conf = 0.5
                     else:
@@ -2130,11 +2079,6 @@ def compute_word_speakers(
                         exps_sum = exps.sum()
                         
                         if exps_sum <= 0 or not np.isfinite(exps_sum):
-                            # #region agent log
-                            if i < 10:
-                                with open(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log', 'a', encoding='utf-8') as f:
-                                    f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"D","location":"transcribe_files.py:1655","message":"Invalid exps_sum","data":{"word_idx":i,"exps_sum":float(exps_sum) if np.isfinite(exps_sum) else None},"timestamp":int(time.time()*1000)}) + '\n')
-                            # #endregion
                             conf = 0.5
                         else:
                             probs = exps / exps_sum
@@ -2147,15 +2091,6 @@ def compute_word_speakers(
                             
                             conf = float(probs[lab])
                             
-                            # #region agent log
-                            if i < 10:
-                                try:
-                                    log_path = Path(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log')
-                                    with open(log_path, 'a', encoding='utf-8') as f:
-                                        f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"D","location":"transcribe_files.py:1668","message":"Confidence calculated","data":{"word_idx":i,"label":int(lab),"conf":float(conf),"dist_row_sample":list(map(float, dist_row[:3])) if len(dist_row) >= 3 else list(map(float, dist_row)),"probs_sample":list(map(float, probs[:3])) if len(probs) >= 3 else list(map(float, probs))},"timestamp":int(time.time()*1000)}) + '\n')
-                                except Exception:
-                                    pass
-                            # #endregion
                             
                             # Ensure confidence is valid
                             if np.isnan(conf) or np.isinf(conf) or conf < 0:
@@ -2173,15 +2108,6 @@ def compute_word_speakers(
                 w_copy["speaker"] = f"SPEAKER_{lab:02d}"
                 w_copy["speaker_conf"] = clip01(conf)
                 
-                # #region agent log
-                if i < 10:
-                    try:
-                        log_path = Path(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log')
-                        with open(log_path, 'a', encoding='utf-8') as f:
-                            f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"E","location":"transcribe_files.py:1685","message":"Word speaker assigned","data":{"word_idx":i,"word_text":w.get('text','?'),"speaker":w_copy["speaker"],"speaker_conf":float(w_copy["speaker_conf"]),"label":int(lab)},"timestamp":int(time.time()*1000)}) + '\n')
-                    except Exception:
-                        pass
-                # #endregion
                 
                 # Debug first few words
                 if i < 5:
@@ -2216,16 +2142,6 @@ def compute_word_speakers(
     # 3. Final temporal smoothing pass for consistency
     words_with_speaker = apply_temporal_smoothing(words_with_speaker, window_size=0.5, min_confidence=0.55)  # Final tight pass
     
-    # #region agent log
-    try:
-        log_path = Path(r'c:\Users\jerem\Desktop\whisper_school_02\.cursor\debug.log')
-        unique_speakers = sorted(set(w.get("speaker", "SPEAKER_00") for w in words_with_speaker))
-        speaker_counts = Counter(w.get("speaker", "SPEAKER_00") for w in words_with_speaker)
-        with open(log_path, 'a', encoding='utf-8') as f:
-            f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"E","location":"transcribe_files.py:1700","message":"Final word speaker assignment summary","data":{"total_words":len(words_with_speaker),"unique_speakers":unique_speakers,"speaker_counts":dict(speaker_counts),"label_distribution":dict(label_distribution),"num_speakers_requested":num_speakers},"timestamp":int(time.time()*1000)}) + '\n')
-    except Exception as e:
-        print(f"[debug] Logging failed: {e}")
-    # #endregion
     
     # Show detected speakers with counts and confidence stats
     unique_speakers = sorted(set(w.get("speaker", "SPEAKER_00") for w in words_with_speaker))

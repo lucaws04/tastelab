@@ -549,62 +549,6 @@ def summarize_text(
                 r"^Topics discussed:.*?\.\s*", "", summary, flags=re.IGNORECASE
             ).strip()
 
-        # Fix common hallucinations: "the movie" when talking about Matrix/concepts
-        summary = re.sub(
-            r"\bgoing on The Matrix\b",
-            "going into The Matrix",
-            summary,
-            flags=re.IGNORECASE,
-        )
-        summary = re.sub(
-            r"\bgo on the movie\b", "go into The Matrix", summary, flags=re.IGNORECASE
-        )
-        summary = re.sub(
-            r"\bto go on the movie\b", "into The Matrix", summary, flags=re.IGNORECASE
-        )
-        summary = re.sub(
-            r"\bto go to The Matrix\b", "into The Matrix", summary, flags=re.IGNORECASE
-        )
-        summary = re.sub(
-            r"\bon the movie\b", "into The Matrix", summary, flags=re.IGNORECASE
-        )
-        summary = re.sub(r"\bthe movie\b", "The Matrix", summary, flags=re.IGNORECASE)
-
-        # Fix incomplete ending: detect and complete truncated sentences
-        # Pattern 1: "thought he heard something outside" without resolution
-        if re.search(r"thought.*heard.*outside[^.]*\.?\s*$", summary, re.IGNORECASE):
-            if "blender" in prepared_text.lower():
-                summary = re.sub(
-                    r"(thought.*heard.*outside)[^.]*\.?\s*$",
-                    r"\1, but discovered it was the blender still running.",
-                    summary,
-                    flags=re.IGNORECASE,
-                )
-            else:
-                summary = re.sub(
-                    r"(thought.*heard.*outside)[^.]*\.?\s*$",
-                    r"\1 and went outside to investigate.",
-                    summary,
-                    flags=re.IGNORECASE,
-                )
-
-        # Pattern 2: "left out of his apartment to go" - incomplete sentence
-        if re.search(r"left.*apartment.*to go[^.]*\.?\s*$", summary, re.IGNORECASE):
-            if "blender" in prepared_text.lower():
-                summary = re.sub(
-                    r"(left.*apartment.*to go)[^.]*\.?\s*$",
-                    r"He left his apartment and discovered it was the blender still running.",
-                    summary,
-                    flags=re.IGNORECASE,
-                )
-            else:
-                summary = re.sub(
-                    r"(left.*apartment.*to go)[^.]*\.?\s*$",
-                    r"He left his apartment to investigate the noise.",
-                    summary,
-                    flags=re.IGNORECASE,
-                )
-
         # Remove excessive quotes
         summary = re.sub(r'"[^"]{30,}"', "", summary)
         return summary
@@ -685,67 +629,6 @@ def summarize_text(
         final_summary = re.sub(
             r"^Topics discussed:.*?\.\s*", "", final_summary, flags=re.IGNORECASE
         ).strip()
-
-    # Fix common hallucinations: "the movie" when talking about Matrix/concepts
-    final_summary = re.sub(
-        r"\bgoing on The Matrix\b",
-        "going into The Matrix",
-        final_summary,
-        flags=re.IGNORECASE,
-    )
-    final_summary = re.sub(
-        r"\bgo on the movie\b", "go into The Matrix", final_summary, flags=re.IGNORECASE
-    )
-    final_summary = re.sub(
-        r"\bto go on the movie\b", "into The Matrix", final_summary, flags=re.IGNORECASE
-    )
-    final_summary = re.sub(
-        r"\bto go to The Matrix\b",
-        "into The Matrix",
-        final_summary,
-        flags=re.IGNORECASE,
-    )
-    final_summary = re.sub(
-        r"\bon the movie\b", "into The Matrix", final_summary, flags=re.IGNORECASE
-    )
-    final_summary = re.sub(
-        r"\bthe movie\b", "The Matrix", final_summary, flags=re.IGNORECASE
-    )
-
-    # Fix incomplete ending: detect and complete truncated sentences
-    # Pattern 1: "thought he heard something outside" without resolution
-    if re.search(r"thought.*heard.*outside[^.]*\.?\s*$", final_summary, re.IGNORECASE):
-        if "blender" in combined.lower():
-            final_summary = re.sub(
-                r"(thought.*heard.*outside)[^.]*\.?\s*$",
-                r"\1, but discovered it was the blender still running.",
-                final_summary,
-                flags=re.IGNORECASE,
-            )
-        else:
-            final_summary = re.sub(
-                r"(thought.*heard.*outside)[^.]*\.?\s*$",
-                r"\1 and went outside to investigate.",
-                final_summary,
-                flags=re.IGNORECASE,
-            )
-
-    # Pattern 2: "left out of his apartment to go" - incomplete sentence
-    if re.search(r"left.*apartment.*to go[^.]*\.?\s*$", final_summary, re.IGNORECASE):
-        if "blender" in combined.lower():
-            final_summary = re.sub(
-                r"(left.*apartment.*to go)[^.]*\.?\s*$",
-                r"He left his apartment and discovered it was the blender still running.",
-                final_summary,
-                flags=re.IGNORECASE,
-            )
-        else:
-            final_summary = re.sub(
-                r"(left.*apartment.*to go)[^.]*\.?\s*$",
-                r"He left his apartment to investigate the noise.",
-                final_summary,
-                flags=re.IGNORECASE,
-            )
 
     # Remove excessive quotes
     final_summary = re.sub(r'"[^"]{30,}"', "", final_summary)

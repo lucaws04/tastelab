@@ -912,44 +912,9 @@ def summarize_text(text: str, max_length: int = 150, min_length: int = 80, use_r
         
         # Remove names and places from summary
         summary = remove_names_and_places(summary)
-        
-        # Fix incomplete ending: detect and complete truncated sentences
-        # Pattern 1: "thought he heard something outside" without resolution
-        if re.search(r'thought.*heard.*outside[^.]*\.?\s*$', summary, re.IGNORECASE):
-                if 'blender' in prepared_text.lower():
-                    summary = re.sub(
-                        r'(thought.*heard.*outside)[^.]*\.?\s*$',
-                        r'\1, but discovered it was the blender still running.',
-                        summary,
-                        flags=re.IGNORECASE
-                    )
-                else:
-                    summary = re.sub(
-                        r'(thought.*heard.*outside)[^.]*\.?\s*$',
-                        r'\1 and went outside to investigate.',
-                        summary,
-                        flags=re.IGNORECASE
-                    )
-        
-        # Pattern 2: "left out of his apartment to go" - incomplete sentence
-        if re.search(r'left.*apartment.*to go[^.]*\.?\s*$', summary, re.IGNORECASE):
-            if 'blender' in prepared_text.lower():
-                summary = re.sub(
-                    r'(left.*apartment.*to go)[^.]*\.?\s*$',
-                    r'He left his apartment and discovered it was the blender still running.',
-                    summary,
-                    flags=re.IGNORECASE
-                )
-            else:
-                summary = re.sub(
-                    r'(left.*apartment.*to go)[^.]*\.?\s*$',
-                    r'He left his apartment to investigate the noise.',
-                    summary,
-                    flags=re.IGNORECASE
-                )
-            
-            # Remove excessive quotes
-            summary = re.sub(r'"[^"]{30,}"', '', summary)
+
+        # Remove excessive quotes
+        summary = re.sub(r'"[^"]{30,}"', '', summary)
         return summary
     
     # Long text: chunk -> compress -> combine -> final summarize with prompt+topics
@@ -1057,41 +1022,6 @@ def summarize_text(text: str, max_length: int = 150, min_length: int = 80, use_r
     
     # Remove names and places from summary
     final_summary = remove_names_and_places(final_summary)
-    
-    # Fix incomplete ending: detect and complete truncated sentences
-    # Pattern 1: "thought he heard something outside" without resolution
-    if re.search(r'thought.*heard.*outside[^.]*\.?\s*$', final_summary, re.IGNORECASE):
-        if 'blender' in combined.lower():
-            final_summary = re.sub(
-                r'(thought.*heard.*outside)[^.]*\.?\s*$',
-                r'\1, but discovered it was the blender still running.',
-                final_summary,
-                flags=re.IGNORECASE
-            )
-        else:
-            final_summary = re.sub(
-                r'(thought.*heard.*outside)[^.]*\.?\s*$',
-                r'\1 and went outside to investigate.',
-                final_summary,
-                flags=re.IGNORECASE
-            )
-    
-    # Pattern 2: "left out of his apartment to go" - incomplete sentence
-    if re.search(r'left.*apartment.*to go[^.]*\.?\s*$', final_summary, re.IGNORECASE):
-        if 'blender' in combined.lower():
-            final_summary = re.sub(
-                r'(left.*apartment.*to go)[^.]*\.?\s*$',
-                r'He left his apartment and discovered it was the blender still running.',
-                final_summary,
-                flags=re.IGNORECASE
-            )
-        else:
-            final_summary = re.sub(
-                r'(left.*apartment.*to go)[^.]*\.?\s*$',
-                r'He left his apartment to investigate the noise.',
-                final_summary,
-                flags=re.IGNORECASE
-            )
     
     # Remove excessive quotes
     final_summary = re.sub(r'"[^"]{30,}"', '', final_summary)

@@ -1,3 +1,4 @@
+import copy
 import os
 import random
 import torch
@@ -124,11 +125,13 @@ def run_training(DATASET_ROOT, SUBFOLDERS, model_save_path="person_id_resnet50.p
     train_indices = selected_indices[:train_size]
     val_indices = selected_indices[train_size:]
 
-    train_dataset = Subset(full_dataset, train_indices)
-    val_dataset = Subset(full_dataset, val_indices)
+    # The validation subset gets its own copy of the dataset, so training keeps
+    # the augmentation (train_transform) and validation does not (val_transform).
+    val_source = copy.copy(full_dataset)
+    val_source.transform = val_transform
 
-    train_dataset.dataset.transform = train_transform
-    val_dataset.dataset.transform = val_transform
+    train_dataset = Subset(full_dataset, train_indices)
+    val_dataset = Subset(val_source, val_indices)
 
     print("Training images:", train_size, "Validation images:", val_size)
 
