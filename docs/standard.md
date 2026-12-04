@@ -32,6 +32,9 @@ tastelab/
 │
 ├── config/                                         # Dagster and rclone configuration
 │
+├── deployment/
+│   └── cli/                                        # Video organizer CLI
+│
 ├── dashboard/                                      # TasteLab Dashboard source code
 │   ├── docs/                                       # Dashboard-specific documentation
 │   ├── static/                                     # Static assets (CSS, images)

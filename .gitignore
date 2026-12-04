@@ -23,6 +23,7 @@ dashboard/instance/
 
 # Recordings and pipeline outputs (they contain personal data)
 *.mp4
+!deployment/cli/test_videos_batch/*.mp4
 *.mov
 *.mkv
 *.wav

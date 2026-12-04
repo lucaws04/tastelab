@@ -12,7 +12,8 @@ I worked as a **data engineer** on the start of the pipeline: getting raw record
 
 | Part | Code | What it does |
 |---|---|---|
-| **Video organizer** | [`VideoProcessor`](pipeline/tastelab_dagster_v5_nemo.py#L181-L369) | Reads the file names of the camera recordings (`<experiment>-<camera>-video<N>-<YYYYMMDDHHMM>.mp4`) and groups the recordings of one session by their start time. It leaves out camera streams that are not used for analysis (configurable list) and moves the rest to `YYYY-MM-DD/<experiment>_<HHMM>/` as `<camera>_video<N>.mp4`. For every session it writes a `metadata.json` with the video durations (ffprobe). A `processed.json` keeps track of handled files, so a re-run never processes the same file twice. |
+| **Video organizer CLI** | [`deployment/cli/`](deployment/cli/) | Command-line tool (click) that sorts a folder of raw camera recordings into sessions, with a dry-run mode, a status overview, an export for the dashboard and optional MinIO download/upload via rclone. Includes a test batch, so you can try it without recordings. This was the first version of the video organizer below. |
+| **Video organizer in the pipeline** | [`VideoProcessor`](pipeline/tastelab_dagster_v5_nemo.py#L181-L369) | Reads the file names of the camera recordings (`<experiment>-<camera>-video<N>-<YYYYMMDDHHMM>.mp4`) and groups the recordings of one session by their start time. It leaves out camera streams that are not used for analysis (configurable list) and moves the rest to `YYYY-MM-DD/<experiment>_<HHMM>/` as `<camera>_video<N>.mp4`. For every session it writes a `metadata.json` with the video durations (ffprobe). A `processed.json` keeps track of handled files, so a re-run never processes the same file twice. |
 | **Preprocessing stage** | [`download_raw_videos` … `upload_sorted_videos`](pipeline/tastelab_dagster_v5_nemo.py#L456-L604), [`preprocessing_job`](pipeline/tastelab_dagster_v5_nemo.py#L1831-L1836) | Dagster assets that download new recordings from MinIO with rclone, sort and validate them, and upload the sorted sessions to a separate bucket. Every other job (transcription, computer vision, full pipeline) starts with this stage. |
 | **Data validation** | [`pipeline/pre_validation_2.py`](pipeline/pre_validation_2.py) | Runs three quality checks per session: the number and size of the video files, codec and frame rate (ffprobe), and the session metadata. Together they give a score from 0 to 100. A session is marked as ready for processing when no check fails and the score is at least 60. The result is saved as a JSON report next to the videos. In the pipeline, a session that fails is flagged in the logs instead of stopping the run, so no recordings get lost. |
 | **GDPR & ethics** | [`Ethics_and_legal_compliance.pdf`](docs/reports/Ethics_and_legal_compliance.pdf) | Legal and ethical compliance document (18 pages). It covers the legal basis under the GDPR (AVG), data minimisation and storage limits, and privacy by design: camera positioning, re-identification without biometrics, anonymous speaker diarization and on-premise storage. It also contains a DPIA summary and a bias assessment of the detection and diarization models. |
@@ -36,7 +37,7 @@ Team: Ayumi K., Jeremy van Gorp, Joey van Angelen, Lucas Duckworth, Scott Laans 
 
 | Part | Folder | Made by |
 |---|---|---|
-| Video intake and data validation | [`pipeline/`](pipeline/) (see [My contribution](#my-contribution)) | Lucas Duckworth |
+| Video organizer CLI, video intake and data validation | [`deployment/cli/`](deployment/cli/), [`pipeline/`](pipeline/) (see [My contribution](#my-contribution)) | Lucas Duckworth |
 | Dashboard (Flask) | [`dashboard/`](dashboard/) | Ayumi K. |
 | Speech-to-text with word-level speaker diarization ("Whisper School 2.0") | [`whisper_school_02/`](whisper_school_02/whisper_school_02/) | Jeremy van Gorp |
 | Person tracking and re-identification | [`computer_vision/`](computer_vision/) | Joey van Angelen |
@@ -68,6 +69,7 @@ The speech and computer vision scripts in `pipeline/` are the versions of Jeremy
 ```
 tastelab/
 ├── pipeline/                # Dagster pipeline: intake, validation, speech, NLP and CV steps
+├── deployment/cli/          # Video organizer CLI (standalone version of the intake step)
 ├── dashboard/               # Flask dashboard for researchers
 ├── whisper_school_02/       # Speech-to-text with word-level speaker diarization
 ├── computer_vision/         # Person tracking and re-identification (notebooks and pipeline)
@@ -94,6 +96,10 @@ python main.py
 ```
 
 Open http://127.0.0.1:5000 and create an account via **Sign up**. Without any configuration the dashboard uses a local SQLite database and starts empty. The experiment data came from the BUas MinIO server, which is only reachable inside the university. To connect a PostgreSQL database or MinIO server, set the environment variables from [`dashboard/.env.example`](dashboard/.env.example).
+
+### Video organizer CLI (runs locally)
+
+See [`deployment/cli/README.md`](deployment/cli/README.md). It comes with a batch of empty test files, so `process --dry-run` and `process --no-download --no-upload` work without any recordings or MinIO.
 
 ### Pipeline
 
