@@ -572,7 +572,6 @@ whisper_school_02/                    # Root project directory
 │   ├── transcribe_files.py           # Main transcription script with speaker diarization
 │   ├── whisper_words.py              # Helper for word-level timestamps
 │   ├── summarize_transcript.py       # AI summary generation script
-│   ├── summarize_transcript_old.py   # Legacy summary script (backup)
 │   ├── transcribe_and_summarize.py   # Combined interactive pipeline script
 │   ├── streamlit_app.py              # Web interface (optional)
 │   │
